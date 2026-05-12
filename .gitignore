@@ -1,6 +1,7 @@
 # Local brainstorming and agent state
 .superpowers/
 .codex/
+.worktrees/
 
 # Dependencies
 node_modules/
