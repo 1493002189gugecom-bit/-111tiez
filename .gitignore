@@ -1,0 +1,39 @@
+# Local brainstorming and agent state
+.superpowers/
+.codex/
+
+# Dependencies
+node_modules/
+
+# Frontend build output
+dist/
+build/
+
+# Tauri / Rust build output
+src-tauri/target/
+target/
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# App runtime data
+data/
+attachments/
+*.db
+*.db-shm
+*.db-wal
