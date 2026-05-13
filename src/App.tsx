@@ -73,6 +73,13 @@ function App() {
     return () => window.clearTimeout(timeout);
   }, [query, refresh]);
 
+  useEffect(() => {
+    const interval = window.setInterval(() => {
+      void refresh(query);
+    }, 1000);
+    return () => window.clearInterval(interval);
+  }, [query, refresh]);
+
   async function updateAfter(action: () => Promise<void>) {
     try {
       await action();

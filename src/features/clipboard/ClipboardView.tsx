@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { convertFileSrc } from "@tauri-apps/api/core";
 import {
   ClipboardList,
   Copy,
@@ -66,6 +67,8 @@ export function ClipboardView({
   }, [entries, selectedId]);
 
   const selectedIsQueued = selected ? queueIds.includes(selected.id) : false;
+  const imagePreviewSrc =
+    selected?.content_type === "image" ? convertFileSrc(selected.content) : null;
 
   function handleQueueToggle(entry: ClipboardEntry) {
     onQueueChange(
@@ -194,7 +197,14 @@ export function ClipboardView({
 
             {settingsSlot}
 
-            <pre className="content-preview">{selected.content}</pre>
+            {imagePreviewSrc ? (
+              <figure className="image-preview">
+                <img src={imagePreviewSrc} alt="Clipboard capture" />
+                <figcaption>{selected.content}</figcaption>
+              </figure>
+            ) : (
+              <pre className="content-preview">{selected.content}</pre>
+            )}
           </>
         ) : (
           <div className="detail-empty">Select an entry to inspect it</div>

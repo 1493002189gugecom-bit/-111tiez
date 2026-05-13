@@ -63,6 +63,7 @@ pub fn looks_like_file_list(text: &str) -> bool {
 
     !paths.is_empty()
         && paths.iter().all(|path| {
+            let path = path.trim_matches('"');
             let bytes = path.as_bytes();
             bytes.len() > 3
                 && bytes[0].is_ascii_alphabetic()
@@ -116,6 +117,7 @@ mod tests {
     #[test]
     fn detects_windows_file_path_lists() {
         assert!(looks_like_file_list("C:\\Users\\me\\Desktop\\a.txt"));
+        assert!(looks_like_file_list("\"C:\\Users\\me\\Desktop\\a.txt\""));
         assert!(looks_like_file_list("D:\\Work\\a.txt\nD:\\Work\\b.txt"));
         assert!(!looks_like_file_list("normal clipboard text"));
         assert!(!looks_like_file_list("https://example.com/file.txt"));

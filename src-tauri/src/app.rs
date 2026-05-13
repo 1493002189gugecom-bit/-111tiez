@@ -37,13 +37,13 @@ pub fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     );
 
     app.manage(AppState {
-        repo,
+        repo: repo.clone(),
         data_dir,
         watcher_running,
     });
 
     setup_tray(app)?;
-    setup_hotkeys(app)?;
+    crate::windows_hotkeys::start_hotkey_listener(app.handle().clone(), repo.clone());
     show_main_window(app.handle());
 
     Ok(())
@@ -52,8 +52,11 @@ pub fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
 pub fn show_main_window(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.set_title("Clipboard MVP");
+        let _ = window.unminimize();
         let _ = window.show();
+        let _ = window.set_always_on_top(true);
         let _ = window.set_focus();
+        let _ = window.set_always_on_top(false);
     }
 }
 
@@ -94,37 +97,6 @@ fn setup_tray(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
             }
         })
         .build(app)?;
-
-    Ok(())
-}
-
-fn setup_hotkeys(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
-    use crate::settings::{get_or_default, MAIN_HOTKEY, PASTE_NEXT_HOTKEY};
-    use tauri_plugin_global_shortcut::{
-        Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState,
-    };
-
-    let state = app.state::<AppState>();
-    let _main_hotkey = get_or_default(&state.repo, MAIN_HOTKEY, "Ctrl+Alt+Space");
-    let _paste_next_hotkey = get_or_default(&state.repo, PASTE_NEXT_HOTKEY, "Alt+V");
-    let main = Shortcut::new(Some(Modifiers::ALT | Modifiers::CONTROL), Code::Space);
-    let paste_next = Shortcut::new(Some(Modifiers::ALT), Code::KeyV);
-    let handle = app.handle().clone();
-
-    app.global_shortcut().on_shortcut(main, |app, _, event| {
-        if event.state() == ShortcutState::Pressed {
-            show_main_window(app);
-        }
-    })?;
-
-    app.global_shortcut()
-        .on_shortcut(paste_next, move |_, _, event| {
-            if event.state() == ShortcutState::Pressed {
-                if let Some(state) = handle.try_state::<AppState>() {
-                    let _ = crate::paste_queue::paste_next(&state.repo);
-                }
-            }
-        })?;
 
     Ok(())
 }
