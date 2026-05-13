@@ -9,6 +9,8 @@ import {
   Search,
   Trash2,
 } from "lucide-react";
+import { PasteQueuePanel } from "../pasteQueue/PasteQueuePanel";
+import { TagEditor } from "../tags/TagEditor";
 import type { ClipboardEntry } from "../../shared/types";
 
 interface Props {
@@ -33,13 +35,6 @@ function formatTimestamp(timestamp: number) {
   }).format(new Date(timestamp));
 }
 
-function normalizeTags(value: string) {
-  return value
-    .split(",")
-    .map((tag) => tag.trim())
-    .filter(Boolean);
-}
-
 export function ClipboardView({
   entries,
   query,
@@ -57,7 +52,6 @@ export function ClipboardView({
     () => entries.find((entry) => entry.id === selectedId) ?? entries[0] ?? null,
     [entries, selectedId],
   );
-  const [tagDraft, setTagDraft] = useState("");
 
   useEffect(() => {
     const hasSelectedEntry = entries.some((entry) => entry.id === selectedId);
@@ -68,10 +62,6 @@ export function ClipboardView({
     }
   }, [entries, selectedId]);
 
-  useEffect(() => {
-    setTagDraft(selected?.tags.join(", ") ?? "");
-  }, [selected]);
-
   const selectedIsQueued = selected ? queueIds.includes(selected.id) : false;
 
   function handleQueueToggle(entry: ClipboardEntry) {
@@ -80,12 +70,6 @@ export function ClipboardView({
         ? queueIds.filter((id) => id !== entry.id)
         : [...queueIds, entry.id],
     );
-  }
-
-  function handleTagCommit() {
-    if (selected) {
-      onTagsChange(selected, normalizeTags(tagDraft));
-    }
   }
 
   return (
@@ -192,32 +176,18 @@ export function ClipboardView({
             </dl>
 
             <div className="tags-panel">
-              <label htmlFor="tag-editor">Tags</label>
-              <div className="tag-editor">
-                <input
-                  id="tag-editor"
-                  value={tagDraft}
-                  onBlur={handleTagCommit}
-                  onChange={(event) => setTagDraft(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") {
-                      event.currentTarget.blur();
-                    }
-                  }}
-                  placeholder="comma, separated"
-                />
-                <button type="button" onClick={handleTagCommit}>
-                  Save
-                </button>
-              </div>
-              <div className="tag-list" aria-label="Current tags">
-                {selected.tags.length > 0 ? (
-                  selected.tags.map((tag) => <span key={tag}>{tag}</span>)
-                ) : (
-                  <span className="muted">No tags</span>
-                )}
-              </div>
+              <span className="field-label">Tags</span>
+              <TagEditor
+                tags={selected.tags}
+                onChange={(tags) => onTagsChange(selected, tags)}
+              />
             </div>
+
+            <PasteQueuePanel
+              entries={entries}
+              queueIds={queueIds}
+              onQueueChange={onQueueChange}
+            />
 
             <pre className="content-preview">{selected.content}</pre>
           </>

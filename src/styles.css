@@ -206,7 +206,7 @@ input:focus-visible {
 
 .detail-pane {
   display: grid;
-  grid-template-rows: auto auto auto minmax(0, 1fr);
+  grid-template-rows: auto auto auto auto minmax(0, 1fr);
   gap: 12px;
   padding: 12px;
   background: #f7f8fa;
@@ -310,19 +310,24 @@ button.danger:hover {
   gap: 8px;
 }
 
-.tags-panel label {
+.field-label {
   color: #3d4654;
   font-size: 12px;
   font-weight: 600;
 }
 
-.tag-editor {
+.tag-editor-panel {
+  display: grid;
+  gap: 8px;
+}
+
+.tag-input-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 70px;
   gap: 8px;
 }
 
-.tag-editor input {
+.tag-input-row input {
   min-width: 0;
   height: 30px;
   padding: 0 8px;
@@ -332,7 +337,7 @@ button.danger:hover {
   font-size: 13px;
 }
 
-.tag-editor button {
+.tag-input-row button {
   min-width: 70px;
 }
 
@@ -356,10 +361,91 @@ button.danger:hover {
   white-space: nowrap;
 }
 
+.tag-list button {
+  max-width: 180px;
+  overflow: hidden;
+  padding: 3px 7px;
+  border: 1px solid #cfd8e6;
+  border-radius: 4px;
+  background: #ffffff;
+  color: #2f4058;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .tag-list .muted {
   border-color: transparent;
   background: transparent;
   color: #707a88;
+}
+
+.queue-panel {
+  display: grid;
+  min-height: 0;
+  gap: 8px;
+}
+
+.panel-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.panel-heading h3 {
+  margin: 0;
+  color: #3d4654;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.panel-heading button,
+.queue-row button {
+  height: 26px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+
+.empty-inline {
+  margin: 0;
+  color: #707a88;
+  font-size: 12px;
+}
+
+.queue-list {
+  display: grid;
+  max-height: 118px;
+  gap: 4px;
+  margin: 0;
+  overflow: auto;
+  padding: 0;
+  list-style: none;
+}
+
+.queue-row {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 5px 6px;
+  border: 1px solid #dce1e8;
+  border-radius: 4px;
+  background: #ffffff;
+  font-size: 12px;
+}
+
+.queue-index {
+  color: #687385;
+  text-align: right;
+}
+
+.queue-preview {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .content-preview {
