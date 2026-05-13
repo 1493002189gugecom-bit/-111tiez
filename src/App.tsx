@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ClipboardView } from "./features/clipboard/ClipboardView";
 import { api } from "./shared/api";
 import type { ClipboardEntry } from "./shared/types";
@@ -8,18 +8,27 @@ function App() {
   const [queueIds, setQueueIds] = useState<number[]>([]);
   const [query, setQuery] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const refreshRequestId = useRef(0);
 
   const refresh = useCallback(async (nextQuery: string) => {
+    const requestId = refreshRequestId.current + 1;
+    refreshRequestId.current = requestId;
+
     try {
       const [nextEntries, nextQueue] = await Promise.all([
         api.history(nextQuery),
         api.getQueue(),
       ]);
+      if (requestId !== refreshRequestId.current) {
+        return;
+      }
       setEntries(nextEntries);
       setQueueIds(nextQueue);
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      if (requestId === refreshRequestId.current) {
+        setError(err instanceof Error ? err.message : String(err));
+      }
     }
   }, []);
 
@@ -43,6 +52,24 @@ function App() {
     }
   }
 
+  async function updateQueue(ids: number[]) {
+    const requestId = refreshRequestId.current + 1;
+    refreshRequestId.current = requestId;
+
+    try {
+      await api.setQueue(ids);
+      if (requestId === refreshRequestId.current) {
+        setQueueIds(ids);
+        setError(null);
+      }
+    } catch (err) {
+      if (requestId === refreshRequestId.current) {
+        setError(err instanceof Error ? err.message : String(err));
+        await refresh(query);
+      }
+    }
+  }
+
   return (
     <>
       {error ? <div className="toast" role="alert">{error}</div> : null}
@@ -60,10 +87,7 @@ function App() {
           void updateAfter(() => api.setTags(entry.id, tags))
         }
         queueIds={queueIds}
-        onQueueChange={(ids) => {
-          setQueueIds(ids);
-          void updateAfter(() => api.setQueue(ids));
-        }}
+        onQueueChange={(ids) => void updateQueue(ids)}
       />
     </>
   );

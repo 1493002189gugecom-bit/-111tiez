@@ -78,4 +78,51 @@ describe("ClipboardView", () => {
 
     expect(onCopy).toHaveBeenCalledWith(entries[0]);
   });
+
+  it("exposes the search input by accessible name", () => {
+    renderView({ query: "work" });
+
+    expect(screen.getByRole("searchbox", { name: "Search clipboard" })).toHaveValue(
+      "work",
+    );
+  });
+
+  it("calls queue change with the selected entry added", async () => {
+    const user = userEvent.setup();
+    const onQueueChange = vi.fn();
+    renderView({ onQueueChange, queueIds: [] });
+
+    await user.click(screen.getByRole("button", { name: "Queue" }));
+
+    expect(onQueueChange).toHaveBeenCalledWith([entries[0].id]);
+  });
+
+  it("uses list item semantics for the empty history row", () => {
+    renderView({ entries: [] });
+
+    expect(screen.getByText("No clipboard entries").closest("li")).toBeInTheDocument();
+  });
+
+  it("moves selection when the selected entry is removed", async () => {
+    const user = userEvent.setup();
+    const { rerender } = renderView();
+
+    await user.click(screen.getByRole("button", { name: /Second copied value/i }));
+    rerender(
+      <ClipboardView
+        entries={[entries[0]]}
+        query=""
+        onQueryChange={() => undefined}
+        onRefresh={() => undefined}
+        onCopy={() => undefined}
+        onDelete={() => undefined}
+        onTogglePin={() => undefined}
+        onTagsChange={() => undefined}
+        queueIds={[]}
+        onQueueChange={() => undefined}
+      />,
+    );
+
+    expect(screen.getByRole("heading", { name: "First copied value" })).toBeInTheDocument();
+  });
 });

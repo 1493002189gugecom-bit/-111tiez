@@ -60,10 +60,13 @@ export function ClipboardView({
   const [tagDraft, setTagDraft] = useState("");
 
   useEffect(() => {
-    if (!selected && entries[0]) {
-      setSelectedId(entries[0].id);
+    const hasSelectedEntry = entries.some((entry) => entry.id === selectedId);
+    const nextSelectedId = entries[0]?.id ?? null;
+
+    if (!hasSelectedEntry && selectedId !== nextSelectedId) {
+      setSelectedId(nextSelectedId);
     }
-  }, [entries, selected]);
+  }, [entries, selectedId]);
 
   useEffect(() => {
     setTagDraft(selected?.tags.join(", ") ?? "");
@@ -101,6 +104,7 @@ export function ClipboardView({
         <label className="search-box">
           <Search aria-hidden="true" size={15} />
           <input
+            aria-label="Search clipboard"
             value={query}
             onChange={(event) => onQueryChange(event.target.value)}
             placeholder="Search history"
@@ -110,7 +114,7 @@ export function ClipboardView({
 
         <ul className="history-list">
           {entries.length === 0 ? (
-            <div className="empty-state">No clipboard entries</div>
+            <li className="empty-state">No clipboard entries</li>
           ) : (
             entries.map((entry) => (
               <li key={entry.id}>
