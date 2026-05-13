@@ -51,6 +51,9 @@ function renderView(overrides: Partial<ComponentProps<typeof ClipboardView>> = {
       onTagsChange={() => undefined}
       queueIds={[]}
       onQueueChange={() => undefined}
+      summaries={{}}
+      summarizingIds={[]}
+      onSummarize={() => undefined}
       {...overrides}
     />,
   );
@@ -120,9 +123,22 @@ describe("ClipboardView", () => {
         onTagsChange={() => undefined}
         queueIds={[]}
         onQueueChange={() => undefined}
+        summaries={{}}
+        summarizingIds={[]}
+        onSummarize={() => undefined}
       />,
     );
 
     expect(screen.getByRole("heading", { name: "First copied value" })).toBeInTheDocument();
+  });
+
+  it("shows AI summary actions for non-image entries", async () => {
+    const user = userEvent.setup();
+    const onSummarize = vi.fn();
+    renderView({ onSummarize });
+
+    await user.click(screen.getAllByRole("button", { name: "AI Summary" })[0]);
+
+    expect(onSummarize).toHaveBeenCalledWith(entries[0]);
   });
 });

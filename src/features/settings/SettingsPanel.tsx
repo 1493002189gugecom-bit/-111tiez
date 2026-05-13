@@ -1,11 +1,18 @@
-import { Keyboard, Plus, Trash2 } from "lucide-react";
+import { Bot, Keyboard, Plus, Trash2 } from "lucide-react";
 
 interface Props {
   onAddSample: () => void;
   onClearUnpinned: () => void;
+  onOpenAiSettings: () => void;
+  aiConnected: boolean;
 }
 
-export function SettingsPanel({ onAddSample, onClearUnpinned }: Props) {
+export function SettingsPanel({
+  onAddSample,
+  onClearUnpinned,
+  onOpenAiSettings,
+  aiConnected,
+}: Props) {
   return (
     <section className="settings-panel" aria-label="Settings">
       <div className="settings-heading">
@@ -23,6 +30,10 @@ export function SettingsPanel({ onAddSample, onClearUnpinned }: Props) {
         </div>
       </dl>
       <div className="settings-actions">
+        <button type="button" onClick={onOpenAiSettings} title="AI settings">
+          <Bot aria-hidden="true" size={14} />
+          {aiConnected ? "AI On" : "AI"}
+        </button>
         <button type="button" onClick={onAddSample} title="Add sample text">
           <Plus aria-hidden="true" size={14} />
           Sample

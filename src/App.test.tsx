@@ -17,6 +17,9 @@ vi.mock("./shared/api", () => ({
     clearUnpinned: vi.fn(),
     copyEntry: vi.fn(),
     readImageDataUrl: vi.fn(),
+    getAiSettings: vi.fn(),
+    connectAiSettings: vi.fn(),
+    summarizeEntry: vi.fn(),
   },
 }));
 
@@ -48,6 +51,13 @@ describe("App", () => {
   beforeEach(() => {
     vi.mocked(api.history).mockResolvedValue([entry]);
     vi.mocked(api.getQueue).mockResolvedValue([]);
+    vi.mocked(api.getAiSettings).mockResolvedValue({
+      provider: "deepseek",
+      base_url: "https://api.deepseek.com",
+      model: "deepseek-chat",
+      language: "zh",
+      api_key_configured: false,
+    });
     vi.mocked(api.setQueue).mockReset();
   });
 

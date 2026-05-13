@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod ai;
 mod app;
 mod clipboard;
 mod commands;
@@ -36,7 +37,10 @@ fn main() {
             commands::save_setting,
             commands::get_setting,
             commands::copy_entry_to_clipboard,
-            commands::read_image_data_url
+            commands::read_image_data_url,
+            commands::get_ai_settings,
+            commands::connect_ai_settings,
+            commands::summarize_clipboard_entry
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

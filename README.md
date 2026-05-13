@@ -13,6 +13,7 @@ A Windows-only clipboard productivity MVP built with Tauri, React, Rust, and SQL
 - Sequential paste queue
 - Tray show and quit behavior
 - Global hotkeys: Ctrl+Alt+Space to show the app, Alt+V to paste the next queued entry
+- AI summary for text and file-path entries through DeepSeek, OpenAI, or a custom OpenAI-compatible endpoint
 
 ## Development
 
@@ -42,3 +43,10 @@ cd ..
 - Add two text entries to the queue, focus Notepad, and press Alt+V twice to paste in order.
 - Left-click the tray icon and confirm the window shows.
 - Use the tray Quit menu item and confirm the app exits.
+
+## AI Summary
+
+Open AI Settings from the Settings panel, choose a provider, enter the API key, and click Connect.
+DeepSeek defaults to `https://api.deepseek.com` with `deepseek-chat`.
+OpenAI defaults to `https://api.openai.com/v1` with `gpt-5-nano`.
+Summaries are generated on demand and are not stored in the database.

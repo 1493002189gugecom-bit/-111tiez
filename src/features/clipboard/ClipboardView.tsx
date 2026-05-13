@@ -7,6 +7,7 @@ import {
   PinOff,
   RefreshCw,
   Search,
+  Sparkles,
   Trash2,
 } from "lucide-react";
 import { PasteQueuePanel } from "../pasteQueue/PasteQueuePanel";
@@ -26,6 +27,9 @@ interface Props {
   onTagsChange: (entry: ClipboardEntry, tags: string[]) => void;
   queueIds: number[];
   onQueueChange: (ids: number[]) => void;
+  summaries: Record<number, string>;
+  summarizingIds: number[];
+  onSummarize: (entry: ClipboardEntry) => void;
   settingsSlot?: ReactNode;
 }
 
@@ -49,6 +53,9 @@ export function ClipboardView({
   onTagsChange,
   queueIds,
   onQueueChange,
+  summaries,
+  summarizingIds,
+  onSummarize,
   settingsSlot,
 }: Props) {
   const [selectedId, setSelectedId] = useState<number | null>(entries[0]?.id ?? null);
@@ -151,6 +158,19 @@ export function ClipboardView({
                     {queueIds.includes(entry.id) ? <span>Queued</span> : null}
                   </span>
                 </button>
+                {entry.content_type !== "image" ? (
+                  <div className="row-ai">
+                    <button
+                      type="button"
+                      onClick={() => onSummarize(entry)}
+                      disabled={summarizingIds.includes(entry.id)}
+                    >
+                      <Sparkles aria-hidden="true" size={13} />
+                      {summarizingIds.includes(entry.id) ? "Summarizing" : "AI Summary"}
+                    </button>
+                    {summaries[entry.id] ? <span>{summaries[entry.id]}</span> : null}
+                  </div>
+                ) : null}
               </li>
             ))
           )}
@@ -223,6 +243,13 @@ export function ClipboardView({
             />
 
             {settingsSlot}
+
+            {selected.content_type !== "image" && summaries[selected.id] ? (
+              <section className="summary-panel" aria-label="AI summary">
+                <h3>AI Summary</h3>
+                <p>{summaries[selected.id]}</p>
+              </section>
+            ) : null}
 
             {imagePreviewSrc ? (
               <figure className="image-preview">

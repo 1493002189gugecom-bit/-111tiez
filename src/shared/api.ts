@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { ClipboardEntry } from "./types";
+import type { AiSettings, AiSettingsInput, ClipboardEntry } from "./types";
 
 export const api = {
   history(query?: string) {
@@ -33,5 +33,14 @@ export const api = {
   },
   readImageDataUrl(path: string) {
     return invoke<string>("read_image_data_url", { path });
+  },
+  getAiSettings() {
+    return invoke<AiSettings>("get_ai_settings");
+  },
+  connectAiSettings(input: AiSettingsInput) {
+    return invoke<AiSettings>("connect_ai_settings", { input });
+  },
+  summarizeEntry(id: number) {
+    return invoke<string>("summarize_clipboard_entry", { id });
   },
 };

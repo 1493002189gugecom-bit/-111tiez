@@ -1,3 +1,4 @@
+use crate::ai::{AiSettings, AiSettingsInput};
 use crate::app::AppState;
 use crate::domain::{ClipboardContentType, ClipboardEntry};
 use base64::Engine;
@@ -68,6 +69,28 @@ pub fn copy_entry_to_clipboard(state: State<AppState>, id: i64) -> Result<(), St
 #[tauri::command]
 pub fn read_image_data_url(state: State<AppState>, path: String) -> Result<String, String> {
     read_image_data_url_from_state(state.inner(), path)
+}
+
+#[tauri::command]
+pub fn get_ai_settings(state: State<AppState>) -> Result<AiSettings, String> {
+    crate::ai::public_settings(&state.repo)
+}
+
+#[tauri::command]
+pub fn connect_ai_settings(
+    state: State<AppState>,
+    input: AiSettingsInput,
+) -> Result<AiSettings, String> {
+    crate::ai::connect_and_save(&state.repo, input)
+}
+
+#[tauri::command]
+pub fn summarize_clipboard_entry(state: State<AppState>, id: i64) -> Result<String, String> {
+    let entry = state
+        .repo
+        .get_entry(id)?
+        .ok_or_else(|| "clipboard entry not found".to_string())?;
+    crate::ai::summarize_entry(&state.repo, &entry)
 }
 
 fn get_clipboard_history_from_state(

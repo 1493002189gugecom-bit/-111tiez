@@ -1,15 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { ClipboardView } from "./features/clipboard/ClipboardView";
+import { AiSettingsDialog } from "./features/settings/AiSettingsDialog";
 import { SettingsPanel } from "./features/settings/SettingsPanel";
 import { api } from "./shared/api";
-import type { ClipboardEntry } from "./shared/types";
+import type { AiSettings, AiSettingsInput, ClipboardEntry } from "./shared/types";
 
 function App() {
   const [entries, setEntries] = useState<ClipboardEntry[]>([]);
   const [queueIds, setQueueIds] = useState<number[]>([]);
   const [query, setQuery] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [aiSettings, setAiSettings] = useState<AiSettings | null>(null);
+  const [aiDialogOpen, setAiDialogOpen] = useState(false);
+  const [aiDialogError, setAiDialogError] = useState<string | null>(null);
+  const [aiConnecting, setAiConnecting] = useState(false);
+  const [summaries, setSummaries] = useState<Record<number, string>>({});
+  const [summarizingIds, setSummarizingIds] = useState<number[]>([]);
   const refreshRequestId = useRef(0);
   const queueMutationId = useRef(0);
 
@@ -40,6 +47,10 @@ function App() {
 
   useEffect(() => {
     void refresh("");
+    api
+      .getAiSettings()
+      .then(setAiSettings)
+      .catch((err) => setError(err instanceof Error ? err.message : String(err)));
   }, [refresh]);
 
   useEffect(() => {
@@ -107,6 +118,37 @@ function App() {
     }
   }
 
+  async function connectAi(input: AiSettingsInput) {
+    setAiConnecting(true);
+    setAiDialogError(null);
+    try {
+      const nextSettings = await api.connectAiSettings(input);
+      setAiSettings(nextSettings);
+      setAiDialogOpen(false);
+      setError(null);
+    } catch (err) {
+      setAiDialogError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setAiConnecting(false);
+    }
+  }
+
+  async function summarize(entry: ClipboardEntry) {
+    if (entry.content_type === "image") {
+      return;
+    }
+    setSummarizingIds((ids) => [...new Set([...ids, entry.id])]);
+    try {
+      const summary = await api.summarizeEntry(entry.id);
+      setSummaries((next) => ({ ...next, [entry.id]: summary }));
+      setError(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setSummarizingIds((ids) => ids.filter((id) => id !== entry.id));
+    }
+  }
+
   return (
     <>
       {error ? <div className="toast" role="alert">{error}</div> : null}
@@ -125,8 +167,13 @@ function App() {
         }
         queueIds={queueIds}
         onQueueChange={(ids) => void updateQueue(ids)}
+        summaries={summaries}
+        summarizingIds={summarizingIds}
+        onSummarize={(entry) => void summarize(entry)}
         settingsSlot={
           <SettingsPanel
+            aiConnected={aiSettings?.api_key_configured ?? false}
+            onOpenAiSettings={() => setAiDialogOpen(true)}
             onAddSample={() =>
               void updateAfter(() =>
                 api
@@ -138,6 +185,15 @@ function App() {
           />
         }
       />
+      {aiDialogOpen ? (
+        <AiSettingsDialog
+          settings={aiSettings}
+          busy={aiConnecting}
+          error={aiDialogError}
+          onClose={() => setAiDialogOpen(false)}
+          onConnect={(input) => void connectAi(input)}
+        />
+      ) : null}
     </>
   );
 }
