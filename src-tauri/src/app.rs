@@ -2,7 +2,7 @@ use crate::repository::Repository;
 use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
-use tauri::{App, Manager};
+use tauri::{App, AppHandle, Manager};
 
 #[derive(Clone)]
 pub struct AppState {
@@ -44,8 +44,17 @@ pub fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
 
     setup_tray(app)?;
     setup_hotkeys(app)?;
+    show_main_window(app.handle());
 
     Ok(())
+}
+
+pub fn show_main_window(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.set_title("Clipboard MVP");
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
 }
 
 fn setup_tray(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
@@ -67,10 +76,7 @@ fn setup_tray(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| {
             if event.id.as_ref() == "show" {
-                if let Some(window) = app.get_webview_window("main") {
-                    let _ = window.show();
-                    let _ = window.set_focus();
-                }
+                show_main_window(app);
             }
             if event.id.as_ref() == "quit" {
                 app.exit(0);
@@ -84,10 +90,7 @@ fn setup_tray(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
                     ..
                 }
             ) {
-                if let Some(window) = tray.app_handle().get_webview_window("main") {
-                    let _ = window.show();
-                    let _ = window.set_focus();
-                }
+                show_main_window(tray.app_handle());
             }
         })
         .build(app)?;
@@ -110,10 +113,7 @@ fn setup_hotkeys(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
 
     app.global_shortcut().on_shortcut(main, |app, _, event| {
         if event.state() == ShortcutState::Pressed {
-            if let Some(window) = app.get_webview_window("main") {
-                let _ = window.show();
-                let _ = window.set_focus();
-            }
+            show_main_window(app);
         }
     })?;
 
