@@ -137,7 +137,7 @@ describe("ClipboardView", () => {
     const onSummarize = vi.fn();
     renderView({ onSummarize });
 
-    await user.click(screen.getAllByRole("button", { name: "AI Summary" })[0]);
+    await user.click(screen.getByRole("button", { name: "AI Summary" }));
 
     expect(onSummarize).toHaveBeenCalledWith(entries[0]);
   });

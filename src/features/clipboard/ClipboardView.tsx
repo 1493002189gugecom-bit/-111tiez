@@ -158,19 +158,6 @@ export function ClipboardView({
                     {queueIds.includes(entry.id) ? <span>Queued</span> : null}
                   </span>
                 </button>
-                {entry.content_type !== "image" ? (
-                  <div className="row-ai">
-                    <button
-                      type="button"
-                      onClick={() => onSummarize(entry)}
-                      disabled={summarizingIds.includes(entry.id)}
-                    >
-                      <Sparkles aria-hidden="true" size={13} />
-                      {summarizingIds.includes(entry.id) ? "Summarizing" : "AI Summary"}
-                    </button>
-                    {summaries[entry.id] ? <span>{summaries[entry.id]}</span> : null}
-                  </div>
-                ) : null}
               </li>
             ))
           )}
@@ -202,6 +189,18 @@ export function ClipboardView({
                   <ListPlus aria-hidden="true" size={15} />
                   <span>{selectedIsQueued ? "Unqueue" : "Queue"}</span>
                 </button>
+                {selected.content_type !== "image" ? (
+                  <button
+                    type="button"
+                    onClick={() => onSummarize(selected)}
+                    disabled={summarizingIds.includes(selected.id)}
+                  >
+                    <Sparkles aria-hidden="true" size={15} />
+                    <span>
+                      {summarizingIds.includes(selected.id) ? "Summarizing" : "AI Summary"}
+                    </span>
+                  </button>
+                ) : null}
                 <button className="danger" type="button" onClick={() => onDelete(selected)}>
                   <Trash2 aria-hidden="true" size={15} />
                   <span>Delete</span>

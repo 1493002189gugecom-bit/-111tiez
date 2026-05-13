@@ -160,34 +160,6 @@ select:focus-visible {
   box-shadow: inset 3px 0 0 #2563eb;
 }
 
-.row-ai {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 8px;
-  align-items: center;
-  padding: 6px 10px 8px;
-  background: #ffffff;
-  border-top: 1px solid #eef1f4;
-}
-
-.row-ai button {
-  display: inline-flex;
-  align-items: center;
-  height: 24px;
-  gap: 5px;
-  padding: 0 7px;
-  font-size: 11px;
-}
-
-.row-ai span {
-  overflow: hidden;
-  min-width: 0;
-  color: #596579;
-  font-size: 11px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .row-topline,
 .row-meta {
   display: flex;
