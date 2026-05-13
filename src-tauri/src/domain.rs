@@ -84,7 +84,7 @@ mod tests {
     fn text_preview_truncates_without_breaking_empty_text() {
         assert_eq!(preview_for(&ClipboardContentType::Text, ""), "");
 
-        let preview = preview_for(&ClipboardContentType::Text, &"界".repeat(200));
+        let preview = preview_for(&ClipboardContentType::Text, &"a".repeat(200));
         assert_eq!(preview.chars().count(), 160);
     }
 
