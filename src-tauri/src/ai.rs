@@ -27,8 +27,15 @@ pub struct AiSettingsInput {
 struct ChatRequest {
     model: String,
     messages: Vec<ChatMessage>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    thinking: Option<ThinkingConfig>,
     temperature: f32,
     max_tokens: u32,
+}
+
+#[derive(Debug, Serialize)]
+struct ThinkingConfig {
+    r#type: String,
 }
 
 #[derive(Debug, Serialize)]
@@ -163,8 +170,9 @@ fn test_connection(settings: &AiSettingsInput) -> Result<(), String> {
             role: "user".to_string(),
             content: "Reply with OK only.".to_string(),
         }],
+        thinking: thinking_config(settings),
         temperature: 0.0,
-        max_tokens: 8,
+        max_tokens: 64,
     };
     send_chat_completion(&settings.base_url, &settings.api_key, &request).map(|_| ())
 }
@@ -186,8 +194,19 @@ fn summary_request(settings: &AiSettingsInput, entry: &ClipboardEntry) -> ChatRe
                 ),
             },
         ],
+        thinking: thinking_config(settings),
         temperature: 0.2,
         max_tokens: 220,
+    }
+}
+
+fn thinking_config(settings: &AiSettingsInput) -> Option<ThinkingConfig> {
+    if settings.provider == "deepseek" || settings.base_url.contains("api.deepseek.com") {
+        Some(ThinkingConfig {
+            r#type: "disabled".to_string(),
+        })
+    } else {
+        None
     }
 }
 
@@ -254,6 +273,36 @@ mod tests {
         let summary = parse_chat_response(body).expect("response parses");
 
         assert_eq!(summary, "summary text");
+    }
+
+    #[test]
+    fn deepseek_requests_disable_thinking_for_short_summaries() {
+        let settings = AiSettingsInput {
+            provider: "deepseek".to_string(),
+            base_url: "https://api.deepseek.com".to_string(),
+            model: "deepseek-v4-pro".to_string(),
+            api_key: "secret".to_string(),
+        };
+        let entry = ClipboardEntry {
+            id: 1,
+            content_type: ClipboardContentType::Text,
+            content: "Summarize me".to_string(),
+            preview: "Summarize me".to_string(),
+            source_app: None,
+            source_app_path: None,
+            timestamp: now_ms(),
+            content_hash: "hash".to_string(),
+            is_pinned: false,
+            pinned_order: 0,
+            use_count: 1,
+            is_external: false,
+            tags: vec![],
+        };
+
+        let request = summary_request(&settings, &entry);
+        let json = serde_json::to_value(request).expect("request serializes");
+
+        assert_eq!(json["thinking"]["type"], "disabled");
     }
 
     #[test]
