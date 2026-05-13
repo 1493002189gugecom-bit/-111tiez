@@ -30,9 +30,18 @@ pub fn now_ms() -> i64 {
     chrono::Utc::now().timestamp_millis()
 }
 
+pub fn content_type_key(content_type: &ClipboardContentType) -> &'static str {
+    match content_type {
+        ClipboardContentType::Text => "text",
+        ClipboardContentType::Image => "image",
+        ClipboardContentType::File => "file",
+    }
+}
+
 pub fn hash_content(content_type: &ClipboardContentType, content: &str) -> String {
     let mut hasher = Sha256::new();
-    hasher.update(format!("{:?}:", content_type).as_bytes());
+    hasher.update(content_type_key(content_type).as_bytes());
+    hasher.update(b":");
     hasher.update(content.as_bytes());
     format!("{:x}", hasher.finalize())
 }
@@ -57,9 +66,26 @@ mod tests {
     }
 
     #[test]
+    fn content_type_keys_are_stable_contract_values() {
+        assert_eq!(content_type_key(&ClipboardContentType::Text), "text");
+        assert_eq!(content_type_key(&ClipboardContentType::Image), "image");
+        assert_eq!(content_type_key(&ClipboardContentType::File), "file");
+    }
+
+    #[test]
+    fn hash_uses_stable_content_type_key_prefix() {
+        assert_eq!(
+            hash_content(&ClipboardContentType::Text, "hello"),
+            "eadf732aba96d643feaa39909a300bc8a25b15fabdf41bf20819b8ce8fd3746f"
+        );
+    }
+
+    #[test]
     fn text_preview_truncates_without_breaking_empty_text() {
         assert_eq!(preview_for(&ClipboardContentType::Text, ""), "");
-        assert_eq!(preview_for(&ClipboardContentType::Text, &"a".repeat(200)).len(), 160);
+
+        let preview = preview_for(&ClipboardContentType::Text, &"界".repeat(200));
+        assert_eq!(preview.chars().count(), 160);
     }
 
     #[test]
