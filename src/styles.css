@@ -495,6 +495,9 @@ button.danger:hover {
 .summary-panel {
   display: grid;
   gap: 6px;
+  min-height: 0;
+  max-height: 150px;
+  overflow: auto;
   padding: 9px;
   border: 1px solid #cbd8e8;
   border-radius: 4px;
@@ -513,6 +516,9 @@ button.danger:hover {
   color: #1f2937;
   font-size: 12px;
   line-height: 1.45;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  word-break: break-word;
 }
 
 .toast {
