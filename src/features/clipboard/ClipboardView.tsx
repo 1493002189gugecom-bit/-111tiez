@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from "react";
-import { convertFileSrc } from "@tauri-apps/api/core";
 import {
   ClipboardList,
   Copy,
@@ -13,6 +12,7 @@ import {
 import { PasteQueuePanel } from "../pasteQueue/PasteQueuePanel";
 import { TagEditor } from "../tags/TagEditor";
 import type { ReactNode } from "react";
+import { api } from "../../shared/api";
 import type { ClipboardEntry } from "../../shared/types";
 
 interface Props {
@@ -52,6 +52,7 @@ export function ClipboardView({
   settingsSlot,
 }: Props) {
   const [selectedId, setSelectedId] = useState<number | null>(entries[0]?.id ?? null);
+  const [imagePreviewSrc, setImagePreviewSrc] = useState<string | null>(null);
   const selected = useMemo(
     () => entries.find((entry) => entry.id === selectedId) ?? entries[0] ?? null,
     [entries, selectedId],
@@ -67,8 +68,34 @@ export function ClipboardView({
   }, [entries, selectedId]);
 
   const selectedIsQueued = selected ? queueIds.includes(selected.id) : false;
-  const imagePreviewSrc =
-    selected?.content_type === "image" ? convertFileSrc(selected.content) : null;
+
+  useEffect(() => {
+    let disposed = false;
+
+    if (selected?.content_type !== "image") {
+      setImagePreviewSrc(null);
+      return () => {
+        disposed = true;
+      };
+    }
+
+    api
+      .readImageDataUrl(selected.content)
+      .then((src) => {
+        if (!disposed) {
+          setImagePreviewSrc(src);
+        }
+      })
+      .catch(() => {
+        if (!disposed) {
+          setImagePreviewSrc(null);
+        }
+      });
+
+    return () => {
+      disposed = true;
+    };
+  }, [selected]);
 
   function handleQueueToggle(entry: ClipboardEntry) {
     onQueueChange(

@@ -35,7 +35,8 @@ fn main() {
             commands::set_paste_queue,
             commands::save_setting,
             commands::get_setting,
-            commands::copy_entry_to_clipboard
+            commands::copy_entry_to_clipboard,
+            commands::read_image_data_url
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

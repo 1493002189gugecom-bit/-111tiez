@@ -1,5 +1,6 @@
 use crate::app::AppState;
 use crate::domain::{ClipboardContentType, ClipboardEntry};
+use base64::Engine;
 use tauri::State;
 
 #[tauri::command]
@@ -64,6 +65,11 @@ pub fn copy_entry_to_clipboard(state: State<AppState>, id: i64) -> Result<(), St
     copy_entry_to_clipboard_from_state(state.inner(), id)
 }
 
+#[tauri::command]
+pub fn read_image_data_url(state: State<AppState>, path: String) -> Result<String, String> {
+    read_image_data_url_from_state(state.inner(), path)
+}
+
 fn get_clipboard_history_from_state(
     state: &AppState,
     query: Option<String>,
@@ -125,6 +131,23 @@ fn copy_entry_to_clipboard_from_state(state: &AppState, id: i64) -> Result<(), S
             crate::clipboard::write_text(&entry.content)
         }
     }
+}
+
+fn read_image_data_url_from_state(state: &AppState, path: String) -> Result<String, String> {
+    let path = std::path::PathBuf::from(path);
+    let attachments_dir = state.data_dir.join("attachments");
+    let canonical_path = path.canonicalize().map_err(|err| err.to_string())?;
+    let canonical_attachments = attachments_dir
+        .canonicalize()
+        .map_err(|err| err.to_string())?;
+
+    if !canonical_path.starts_with(&canonical_attachments) {
+        return Err("image path is outside attachments directory".to_string());
+    }
+
+    let bytes = std::fs::read(&canonical_path).map_err(|err| err.to_string())?;
+    let encoded = base64::engine::general_purpose::STANDARD.encode(bytes);
+    Ok(format!("data:image/png;base64,{encoded}"))
 }
 
 #[cfg(test)]
@@ -233,5 +256,24 @@ mod tests {
         let err = copy_entry_to_clipboard_from_state(&state, 404).expect_err("copy fails");
 
         assert_eq!(err, "clipboard entry not found");
+    }
+
+    #[test]
+    fn image_data_url_rejects_paths_outside_attachments() {
+        let state = test_state();
+        let attachments_dir = state.data_dir.join("attachments");
+        std::fs::create_dir_all(&attachments_dir).expect("attachments dir is created");
+        let path = std::env::temp_dir().join(format!(
+            "clipboard-mvp-outside-{}-{}.png",
+            std::process::id(),
+            now_ms()
+        ));
+        std::fs::write(&path, b"not really png").expect("outside image exists");
+
+        let err = read_image_data_url_from_state(&state, path.to_string_lossy().to_string())
+            .expect_err("outside path is rejected");
+
+        std::fs::remove_file(&path).expect("outside image cleanup succeeds");
+        assert_eq!(err, "image path is outside attachments directory");
     }
 }

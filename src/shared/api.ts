@@ -31,4 +31,7 @@ export const api = {
   copyEntry(id: number) {
     return invoke<void>("copy_entry_to_clipboard", { id });
   },
+  readImageDataUrl(path: string) {
+    return invoke<string>("read_image_data_url", { path });
+  },
 };

@@ -13,6 +13,10 @@ vi.mock("./shared/api", () => ({
     deleteEntry: vi.fn(),
     setPinned: vi.fn(),
     setTags: vi.fn(),
+    addManualText: vi.fn(),
+    clearUnpinned: vi.fn(),
+    copyEntry: vi.fn(),
+    readImageDataUrl: vi.fn(),
   },
 }));
 
