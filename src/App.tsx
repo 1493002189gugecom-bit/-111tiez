@@ -9,9 +9,11 @@ function App() {
   const [query, setQuery] = useState("");
   const [error, setError] = useState<string | null>(null);
   const refreshRequestId = useRef(0);
+  const queueMutationId = useRef(0);
 
   const refresh = useCallback(async (nextQuery: string) => {
     const requestId = refreshRequestId.current + 1;
+    const queueMutationIdAtStart = queueMutationId.current;
     refreshRequestId.current = requestId;
 
     try {
@@ -23,7 +25,9 @@ function App() {
         return;
       }
       setEntries(nextEntries);
-      setQueueIds(nextQueue);
+      if (queueMutationIdAtStart === queueMutationId.current) {
+        setQueueIds(nextQueue);
+      }
       setError(null);
     } catch (err) {
       if (requestId === refreshRequestId.current) {
@@ -53,17 +57,17 @@ function App() {
   }
 
   async function updateQueue(ids: number[]) {
-    const requestId = refreshRequestId.current + 1;
-    refreshRequestId.current = requestId;
+    const mutationId = queueMutationId.current + 1;
+    queueMutationId.current = mutationId;
 
     try {
       await api.setQueue(ids);
-      if (requestId === refreshRequestId.current) {
+      if (mutationId === queueMutationId.current) {
         setQueueIds(ids);
         setError(null);
       }
     } catch (err) {
-      if (requestId === refreshRequestId.current) {
+      if (mutationId === queueMutationId.current) {
         setError(err instanceof Error ? err.message : String(err));
         await refresh(query);
       }
