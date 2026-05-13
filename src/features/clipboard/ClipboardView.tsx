@@ -1,0 +1,226 @@
+import { useEffect, useMemo, useState } from "react";
+import {
+  ClipboardList,
+  Copy,
+  ListPlus,
+  Pin,
+  PinOff,
+  RefreshCw,
+  Search,
+  Trash2,
+} from "lucide-react";
+import type { ClipboardEntry } from "../../shared/types";
+
+interface Props {
+  entries: ClipboardEntry[];
+  query: string;
+  onQueryChange: (query: string) => void;
+  onRefresh: () => void;
+  onCopy: (entry: ClipboardEntry) => void;
+  onDelete: (entry: ClipboardEntry) => void;
+  onTogglePin: (entry: ClipboardEntry) => void;
+  onTagsChange: (entry: ClipboardEntry, tags: string[]) => void;
+  queueIds: number[];
+  onQueueChange: (ids: number[]) => void;
+}
+
+function formatTimestamp(timestamp: number) {
+  return new Intl.DateTimeFormat(undefined, {
+    month: "short",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(timestamp));
+}
+
+function normalizeTags(value: string) {
+  return value
+    .split(",")
+    .map((tag) => tag.trim())
+    .filter(Boolean);
+}
+
+export function ClipboardView({
+  entries,
+  query,
+  onQueryChange,
+  onRefresh,
+  onCopy,
+  onDelete,
+  onTogglePin,
+  onTagsChange,
+  queueIds,
+  onQueueChange,
+}: Props) {
+  const [selectedId, setSelectedId] = useState<number | null>(entries[0]?.id ?? null);
+  const selected = useMemo(
+    () => entries.find((entry) => entry.id === selectedId) ?? entries[0] ?? null,
+    [entries, selectedId],
+  );
+  const [tagDraft, setTagDraft] = useState("");
+
+  useEffect(() => {
+    if (!selected && entries[0]) {
+      setSelectedId(entries[0].id);
+    }
+  }, [entries, selected]);
+
+  useEffect(() => {
+    setTagDraft(selected?.tags.join(", ") ?? "");
+  }, [selected]);
+
+  const selectedIsQueued = selected ? queueIds.includes(selected.id) : false;
+
+  function handleQueueToggle(entry: ClipboardEntry) {
+    onQueueChange(
+      queueIds.includes(entry.id)
+        ? queueIds.filter((id) => id !== entry.id)
+        : [...queueIds, entry.id],
+    );
+  }
+
+  function handleTagCommit() {
+    if (selected) {
+      onTagsChange(selected, normalizeTags(tagDraft));
+    }
+  }
+
+  return (
+    <main className="app-shell">
+      <section className="history-pane" aria-label="Clipboard history">
+        <div className="app-bar">
+          <div className="app-brand">
+            <ClipboardList aria-hidden="true" size={18} />
+            <h1>Clipboard</h1>
+          </div>
+          <button className="icon-button" type="button" onClick={onRefresh} aria-label="Refresh">
+            <RefreshCw aria-hidden="true" size={16} />
+          </button>
+        </div>
+
+        <label className="search-box">
+          <Search aria-hidden="true" size={15} />
+          <input
+            value={query}
+            onChange={(event) => onQueryChange(event.target.value)}
+            placeholder="Search history"
+            type="search"
+          />
+        </label>
+
+        <ul className="history-list">
+          {entries.length === 0 ? (
+            <div className="empty-state">No clipboard entries</div>
+          ) : (
+            entries.map((entry) => (
+              <li key={entry.id}>
+                <button
+                  className={`history-row ${entry.id === selected?.id ? "selected" : ""}`}
+                  onClick={() => setSelectedId(entry.id)}
+                  type="button"
+                >
+                  <span className="row-topline">
+                    <span className="row-kind">{entry.content_type}</span>
+                    <span className="row-time">{formatTimestamp(entry.timestamp)}</span>
+                  </span>
+                  <span className="row-preview">{entry.preview || entry.content || "(empty)"}</span>
+                  <span className="row-meta">
+                    <span>{entry.source_app ?? "Unknown app"}</span>
+                    {entry.is_pinned ? <span>Pinned</span> : null}
+                    {queueIds.includes(entry.id) ? <span>Queued</span> : null}
+                  </span>
+                </button>
+              </li>
+            ))
+          )}
+        </ul>
+      </section>
+
+      <section className="detail-pane" aria-label="Selected clipboard entry">
+        {selected ? (
+          <>
+            <div className="detail-header">
+              <div>
+                <p className="section-kicker">{selected.content_type}</p>
+                <h2>{selected.preview || selected.content || "(empty)"}</h2>
+              </div>
+              <div className="detail-actions">
+                <button type="button" onClick={() => onCopy(selected)}>
+                  <Copy aria-hidden="true" size={15} />
+                  <span>Copy</span>
+                </button>
+                <button type="button" onClick={() => onTogglePin(selected)}>
+                  {selected.is_pinned ? (
+                    <PinOff aria-hidden="true" size={15} />
+                  ) : (
+                    <Pin aria-hidden="true" size={15} />
+                  )}
+                  <span>{selected.is_pinned ? "Unpin" : "Pin"}</span>
+                </button>
+                <button type="button" onClick={() => handleQueueToggle(selected)}>
+                  <ListPlus aria-hidden="true" size={15} />
+                  <span>{selectedIsQueued ? "Unqueue" : "Queue"}</span>
+                </button>
+                <button className="danger" type="button" onClick={() => onDelete(selected)}>
+                  <Trash2 aria-hidden="true" size={15} />
+                  <span>Delete</span>
+                </button>
+              </div>
+            </div>
+
+            <dl className="detail-grid">
+              <div>
+                <dt>Source app</dt>
+                <dd>{selected.source_app ?? "Unknown"}</dd>
+              </div>
+              <div>
+                <dt>Captured</dt>
+                <dd>{formatTimestamp(selected.timestamp)}</dd>
+              </div>
+              <div>
+                <dt>Uses</dt>
+                <dd>{selected.use_count}</dd>
+              </div>
+              <div>
+                <dt>Hash</dt>
+                <dd>{selected.content_hash}</dd>
+              </div>
+            </dl>
+
+            <div className="tags-panel">
+              <label htmlFor="tag-editor">Tags</label>
+              <div className="tag-editor">
+                <input
+                  id="tag-editor"
+                  value={tagDraft}
+                  onBlur={handleTagCommit}
+                  onChange={(event) => setTagDraft(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") {
+                      event.currentTarget.blur();
+                    }
+                  }}
+                  placeholder="comma, separated"
+                />
+                <button type="button" onClick={handleTagCommit}>
+                  Save
+                </button>
+              </div>
+              <div className="tag-list" aria-label="Current tags">
+                {selected.tags.length > 0 ? (
+                  selected.tags.map((tag) => <span key={tag}>{tag}</span>)
+                ) : (
+                  <span className="muted">No tags</span>
+                )}
+              </div>
+            </div>
+
+            <pre className="content-preview">{selected.content}</pre>
+          </>
+        ) : (
+          <div className="detail-empty">Select an entry to inspect it</div>
+        )}
+      </section>
+    </main>
+  );
+}
