@@ -26,11 +26,7 @@ pub fn clear_unpinned_history(state: State<AppState>) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub fn set_clipboard_pinned(
-    state: State<AppState>,
-    id: i64,
-    pinned: bool,
-) -> Result<(), String> {
+pub fn set_clipboard_pinned(state: State<AppState>, id: i64, pinned: bool) -> Result<(), String> {
     set_clipboard_pinned_in_state(state.inner(), id, pinned)
 }
 
@@ -94,19 +90,11 @@ fn clear_unpinned_history_from_state(state: &AppState) -> Result<(), String> {
     state.repo.clear_unpinned()
 }
 
-fn set_clipboard_pinned_in_state(
-    state: &AppState,
-    id: i64,
-    pinned: bool,
-) -> Result<(), String> {
+fn set_clipboard_pinned_in_state(state: &AppState, id: i64, pinned: bool) -> Result<(), String> {
     state.repo.set_pinned(id, pinned)
 }
 
-fn set_clipboard_tags_in_state(
-    state: &AppState,
-    id: i64,
-    tags: Vec<String>,
-) -> Result<(), String> {
+fn set_clipboard_tags_in_state(state: &AppState, id: i64, tags: Vec<String>) -> Result<(), String> {
     state.repo.set_entry_tags(id, &tags)
 }
 
@@ -144,6 +132,8 @@ mod tests {
     use super::*;
     use crate::domain::now_ms;
     use crate::repository::Repository;
+    use std::sync::atomic::AtomicBool;
+    use std::sync::Arc;
 
     fn test_state() -> AppState {
         AppState {
@@ -153,6 +143,7 @@ mod tests {
                 std::process::id(),
                 now_ms()
             )),
+            watcher_running: Arc::new(AtomicBool::new(false)),
         }
     }
 

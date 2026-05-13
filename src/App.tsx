@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { listen } from "@tauri-apps/api/event";
 import { ClipboardView } from "./features/clipboard/ClipboardView";
 import { api } from "./shared/api";
 import type { ClipboardEntry } from "./shared/types";
@@ -39,6 +40,30 @@ function App() {
   useEffect(() => {
     void refresh("");
   }, [refresh]);
+
+  useEffect(() => {
+    let disposed = false;
+    let unlisten: (() => void) | undefined;
+
+    listen("clipboard-changed", () => {
+      void refresh(query);
+    })
+      .then((nextUnlisten) => {
+        if (disposed) {
+          nextUnlisten();
+          return;
+        }
+        unlisten = nextUnlisten;
+      })
+      .catch((err) => {
+        setError(err instanceof Error ? err.message : String(err));
+      });
+
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, [query, refresh]);
 
   useEffect(() => {
     const timeout = window.setTimeout(() => {

@@ -1,5 +1,7 @@
 use crate::repository::Repository;
 use std::path::PathBuf;
+use std::sync::atomic::AtomicBool;
+use std::sync::Arc;
 use tauri::{App, Manager};
 
 #[derive(Clone)]
@@ -7,6 +9,8 @@ pub struct AppState {
     pub repo: Repository,
     #[allow(dead_code)]
     pub data_dir: PathBuf,
+    #[allow(dead_code)]
+    pub(crate) watcher_running: Arc<AtomicBool>,
 }
 
 pub fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
@@ -23,7 +27,18 @@ pub fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
         ))
     })?;
 
-    app.manage(AppState { repo, data_dir });
+    let watcher_running = Arc::new(AtomicBool::new(true));
+    crate::clipboard::start_text_watcher(
+        app.handle().clone(),
+        repo.clone(),
+        watcher_running.clone(),
+    );
+
+    app.manage(AppState {
+        repo,
+        data_dir,
+        watcher_running,
+    });
 
     Ok(())
 }
