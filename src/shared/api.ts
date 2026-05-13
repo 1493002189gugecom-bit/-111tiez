@@ -28,4 +28,7 @@ export const api = {
   setQueue(ids: number[]) {
     return invoke<void>("set_paste_queue", { ids });
   },
+  copyEntry(id: number) {
+    return invoke<void>("copy_entry_to_clipboard", { id });
+  },
 };

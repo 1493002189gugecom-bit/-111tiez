@@ -82,7 +82,7 @@ function App() {
         query={query}
         onQueryChange={setQuery}
         onRefresh={() => void refresh(query)}
-        onCopy={() => undefined}
+        onCopy={(entry) => void updateAfter(() => api.copyEntry(entry.id))}
         onDelete={(entry) => void updateAfter(() => api.deleteEntry(entry.id))}
         onTogglePin={(entry) =>
           void updateAfter(() => api.setPinned(entry.id, !entry.is_pinned))

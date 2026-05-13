@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod app;
+mod clipboard;
 mod commands;
 mod domain;
 mod repository;
@@ -22,7 +23,8 @@ fn main() {
             commands::get_paste_queue,
             commands::set_paste_queue,
             commands::save_setting,
-            commands::get_setting
+            commands::get_setting,
+            commands::copy_entry_to_clipboard
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

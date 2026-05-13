@@ -63,6 +63,11 @@ pub fn get_setting(state: State<AppState>, key: String) -> Result<Option<String>
     get_setting_from_state(state.inner(), key)
 }
 
+#[tauri::command]
+pub fn copy_entry_to_clipboard(state: State<AppState>, id: i64) -> Result<(), String> {
+    copy_entry_to_clipboard_from_state(state.inner(), id)
+}
+
 fn get_clipboard_history_from_state(
     state: &AppState,
     query: Option<String>,
@@ -119,6 +124,19 @@ fn save_setting_in_state(state: &AppState, key: String, value: String) -> Result
 
 fn get_setting_from_state(state: &AppState, key: String) -> Result<Option<String>, String> {
     state.repo.get_setting(&key)
+}
+
+fn copy_entry_to_clipboard_from_state(state: &AppState, id: i64) -> Result<(), String> {
+    let entry = state
+        .repo
+        .get_entry(id)?
+        .ok_or_else(|| "clipboard entry not found".to_string())?;
+
+    match entry.content_type {
+        ClipboardContentType::Text | ClipboardContentType::File | ClipboardContentType::Image => {
+            crate::clipboard::write_text(&entry.content)
+        }
+    }
 }
 
 #[cfg(test)]
@@ -215,5 +233,14 @@ mod tests {
             get_paste_queue_from_state(&state).expect("queue loads"),
             vec![pinned_id]
         );
+    }
+
+    #[test]
+    fn copy_missing_entry_returns_error() {
+        let state = test_state();
+
+        let err = copy_entry_to_clipboard_from_state(&state, 404).expect_err("copy fails");
+
+        assert_eq!(err, "clipboard entry not found");
     }
 }
