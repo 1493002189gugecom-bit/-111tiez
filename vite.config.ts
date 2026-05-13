@@ -6,6 +6,7 @@ export default defineConfig({
   clearScreen: false,
   test: {
     environment: "jsdom",
+    exclude: ["**/node_modules/**", "**/dist/**", "**/.worktrees/**", "**/src-tauri/**"],
     globals: true,
     setupFiles: "./src/test/setup.ts",
   },
