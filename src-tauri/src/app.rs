@@ -14,8 +14,14 @@ pub fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     std::fs::create_dir_all(&data_dir)?;
     std::fs::create_dir_all(data_dir.join("attachments"))?;
 
-    let repo = Repository::open(&data_dir.join("clipboard.db"))
-        .map_err(|err| std::io::Error::new(std::io::ErrorKind::Other, err))?;
+    let db_path = data_dir.join("clipboard.db");
+    let repo = Repository::open(&db_path).map_err(|err| {
+        std::io::Error::other(format!(
+            "open SQLite repository at {}: {}",
+            db_path.display(),
+            err
+        ))
+    })?;
 
     app.manage(AppState { repo, data_dir });
 
