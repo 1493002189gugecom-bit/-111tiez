@@ -5,7 +5,6 @@ use serde::{Deserialize, Serialize};
 const PROVIDER_KEY: &str = "ai.provider";
 const BASE_URL_KEY: &str = "ai.base_url";
 const MODEL_KEY: &str = "ai.model";
-const LANGUAGE_KEY: &str = "ai.language";
 const API_KEY_KEY: &str = "ai.api_key";
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -13,7 +12,6 @@ pub struct AiSettings {
     pub provider: String,
     pub base_url: String,
     pub model: String,
-    pub language: String,
     pub api_key_configured: bool,
 }
 
@@ -22,7 +20,6 @@ pub struct AiSettingsInput {
     pub provider: String,
     pub base_url: String,
     pub model: String,
-    pub language: String,
     pub api_key: String,
 }
 
@@ -83,10 +80,6 @@ pub fn public_settings(repo: &Repository) -> Result<AiSettings, String> {
         .get_setting(MODEL_KEY)?
         .filter(|value| !value.trim().is_empty())
         .unwrap_or_else(|| default_model(&provider).to_string());
-    let language = repo
-        .get_setting(LANGUAGE_KEY)?
-        .filter(|value| !value.trim().is_empty())
-        .unwrap_or_else(|| "zh".to_string());
     let api_key_configured = repo
         .get_setting(API_KEY_KEY)?
         .is_some_and(|value| !value.trim().is_empty());
@@ -95,7 +88,6 @@ pub fn public_settings(repo: &Repository) -> Result<AiSettings, String> {
         provider,
         base_url,
         model,
-        language,
         api_key_configured,
     })
 }
@@ -106,7 +98,6 @@ pub fn connect_and_save(repo: &Repository, input: AiSettingsInput) -> Result<AiS
     repo.set_setting(PROVIDER_KEY, &normalized.provider)?;
     repo.set_setting(BASE_URL_KEY, &normalized.base_url)?;
     repo.set_setting(MODEL_KEY, &normalized.model)?;
-    repo.set_setting(LANGUAGE_KEY, &normalized.language)?;
     repo.set_setting(API_KEY_KEY, &normalized.api_key)?;
     public_settings(repo)
 }
@@ -131,7 +122,6 @@ fn private_settings(repo: &Repository) -> Result<AiSettingsInput, String> {
         provider: public.provider,
         base_url: public.base_url,
         model: public.model,
-        language: public.language,
         api_key,
     })
 }
@@ -140,11 +130,6 @@ fn normalize_input(repo: &Repository, input: AiSettingsInput) -> Result<AiSettin
     let provider = input.provider.trim().to_lowercase();
     let base_url = input.base_url.trim().trim_end_matches('/').to_string();
     let model = input.model.trim().to_string();
-    let language = match input.language.trim() {
-        "en" => "en",
-        _ => "zh",
-    }
-    .to_string();
     let api_key = if input.api_key.trim().is_empty() {
         repo.get_setting(API_KEY_KEY)?
             .filter(|value| !value.trim().is_empty())
@@ -167,7 +152,6 @@ fn normalize_input(repo: &Repository, input: AiSettingsInput) -> Result<AiSettin
         provider,
         base_url,
         model,
-        language,
         api_key,
     })
 }
@@ -186,20 +170,13 @@ fn test_connection(settings: &AiSettingsInput) -> Result<(), String> {
 }
 
 fn summary_request(settings: &AiSettingsInput, entry: &ClipboardEntry) -> ChatRequest {
-    let language = if settings.language == "en" {
-        "English"
-    } else {
-        "Simplified Chinese"
-    };
     let content = entry.content.chars().take(8000).collect::<String>();
     ChatRequest {
         model: settings.model.clone(),
         messages: vec![
             ChatMessage {
                 role: "system".to_string(),
-                content: format!(
-                    "You summarize clipboard records. Reply in {language}. Keep the summary concise, factual, and useful."
-                ),
+                content: "You summarize clipboard records. Reply in Simplified Chinese. Keep the summary concise, factual, and useful.".to_string(),
             },
             ChatMessage {
                 role: "user".to_string(),
@@ -267,7 +244,6 @@ mod tests {
         assert_eq!(settings.provider, "deepseek");
         assert_eq!(settings.base_url, "https://api.deepseek.com");
         assert_eq!(settings.model, "deepseek-chat");
-        assert_eq!(settings.language, "zh");
         assert!(!settings.api_key_configured);
     }
 

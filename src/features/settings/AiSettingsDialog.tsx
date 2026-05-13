@@ -29,7 +29,6 @@ export function AiSettingsDialog({ settings, busy, error, onClose, onConnect }: 
   const [provider, setProvider] = useState(settings?.provider ?? "deepseek");
   const [baseUrl, setBaseUrl] = useState(settings?.base_url ?? defaults.deepseek.base_url);
   const [model, setModel] = useState(settings?.model ?? defaults.deepseek.model);
-  const [language, setLanguage] = useState(settings?.language ?? "zh");
   const [apiKey, setApiKey] = useState("");
 
   useEffect(() => {
@@ -39,7 +38,6 @@ export function AiSettingsDialog({ settings, busy, error, onClose, onConnect }: 
     setProvider(settings.provider);
     setBaseUrl(settings.base_url);
     setModel(settings.model);
-    setLanguage(settings.language);
   }, [settings]);
 
   function handleProviderChange(nextProvider: string) {
@@ -84,14 +82,6 @@ export function AiSettingsDialog({ settings, busy, error, onClose, onConnect }: 
         </label>
 
         <label className="settings-field">
-          <span>Summary language</span>
-          <select value={language} onChange={(event) => setLanguage(event.target.value)}>
-            <option value="zh">中文</option>
-            <option value="en">English</option>
-          </select>
-        </label>
-
-        <label className="settings-field">
           <span>API Key</span>
           <input
             value={apiKey}
@@ -114,7 +104,6 @@ export function AiSettingsDialog({ settings, busy, error, onClose, onConnect }: 
                 provider,
                 base_url: baseUrl,
                 model,
-                language,
                 api_key: apiKey,
               })
             }

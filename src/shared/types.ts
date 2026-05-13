@@ -20,7 +20,6 @@ export interface AiSettings {
   provider: string;
   base_url: string;
   model: string;
-  language: string;
   api_key_configured: boolean;
 }
 
@@ -28,6 +27,5 @@ export interface AiSettingsInput {
   provider: string;
   base_url: string;
   model: string;
-  language: string;
   api_key: string;
 }

@@ -55,7 +55,6 @@ describe("App", () => {
       provider: "deepseek",
       base_url: "https://api.deepseek.com",
       model: "deepseek-chat",
-      language: "zh",
       api_key_configured: false,
     });
     vi.mocked(api.setQueue).mockReset();
