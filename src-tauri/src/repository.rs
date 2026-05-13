@@ -14,16 +14,20 @@ pub struct Repository {
 impl Repository {
     pub fn open(path: &Path) -> Result<Self, String> {
         let conn = Connection::open(path).map_err(|err| err.to_string())?;
-        Ok(Self {
+        let repository = Self {
             conn: Arc::new(Mutex::new(conn)),
-        })
+        };
+        repository.migrate()?;
+        Ok(repository)
     }
 
     pub fn in_memory() -> Result<Self, String> {
         let conn = Connection::open_in_memory().map_err(|err| err.to_string())?;
-        Ok(Self {
+        let repository = Self {
             conn: Arc::new(Mutex::new(conn)),
-        })
+        };
+        repository.migrate()?;
+        Ok(repository)
     }
 
     pub fn migrate(&self) -> Result<(), String> {
@@ -90,17 +94,17 @@ impl Repository {
         let timestamp = now_ms();
         let conn = self.conn.lock().map_err(|err| err.to_string())?;
 
-        if deduplicate {
-            let existing_id = conn
-                .query_row(
-                    "SELECT id FROM clipboard_entries WHERE content_type = ?1 AND content_hash = ?2",
-                    params![content_type_key, content_hash],
-                    |row| row.get::<_, i64>(0),
-                )
-                .optional()
-                .map_err(|err| err.to_string())?;
+        let existing_id = conn
+            .query_row(
+                "SELECT id FROM clipboard_entries WHERE content_type = ?1 AND content_hash = ?2",
+                params![content_type_key, content_hash],
+                |row| row.get::<_, i64>(0),
+            )
+            .optional()
+            .map_err(|err| err.to_string())?;
 
-            if let Some(id) = existing_id {
+        if let Some(id) = existing_id {
+            if deduplicate {
                 conn.execute(
                     "
                     UPDATE clipboard_entries
@@ -114,8 +118,8 @@ impl Repository {
                     params![timestamp, source_app, source_app_path, is_external, id],
                 )
                 .map_err(|err| err.to_string())?;
-                return Ok(id);
             }
+            return Ok(id);
         }
 
         conn.execute(
@@ -441,12 +445,53 @@ fn collect_entries(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::ClipboardContentType;
+    use crate::domain::{now_ms, ClipboardContentType};
+    use std::fs;
+
+    fn temp_db_path(name: &str) -> std::path::PathBuf {
+        std::env::temp_dir().join(format!(
+            "clipboard_mvp_repository_{}_{}_{}.db",
+            name,
+            std::process::id(),
+            now_ms()
+        ))
+    }
+
+    #[test]
+    fn constructors_return_migrated_repositories() {
+        let repo = Repository::in_memory().expect("repository opens");
+        let id = repo
+            .upsert_clipboard(
+                ClipboardContentType::Text,
+                "memory".to_string(),
+                None,
+                None,
+                false,
+                true,
+            )
+            .expect("in-memory repository is migrated");
+        assert!(repo.get_entry(id).expect("entry loads").is_some());
+
+        let path = temp_db_path("open");
+        let file_repo = Repository::open(&path).expect("file repository opens");
+        let file_id = file_repo
+            .upsert_clipboard(
+                ClipboardContentType::Text,
+                "file".to_string(),
+                None,
+                None,
+                false,
+                true,
+            )
+            .expect("file repository is migrated");
+        assert!(file_repo.get_entry(file_id).expect("entry loads").is_some());
+        drop(file_repo);
+        fs::remove_file(&path).expect("temp database cleanup succeeds");
+    }
 
     #[test]
     fn upsert_deduplicates_and_updates_use_count() {
         let repo = Repository::in_memory().expect("repository opens");
-        repo.migrate().expect("migration succeeds");
 
         let first_id = repo
             .upsert_clipboard(
@@ -481,9 +526,43 @@ mod tests {
     }
 
     #[test]
+    fn upsert_without_deduplicate_reuses_existing_without_incrementing_use_count() {
+        let repo = Repository::in_memory().expect("repository opens");
+
+        let first_id = repo
+            .upsert_clipboard(
+                ClipboardContentType::Text,
+                "hello".to_string(),
+                Some("First App".to_string()),
+                None,
+                false,
+                true,
+            )
+            .expect("first insert succeeds");
+        let second_id = repo
+            .upsert_clipboard(
+                ClipboardContentType::Text,
+                "hello".to_string(),
+                Some("Second App".to_string()),
+                None,
+                true,
+                false,
+            )
+            .expect("existing entry is reused");
+
+        assert_eq!(first_id, second_id);
+        let entry = repo
+            .get_entry(first_id)
+            .expect("entry loads")
+            .expect("entry exists");
+        assert_eq!(entry.use_count, 1);
+        assert_eq!(entry.source_app.as_deref(), Some("First App"));
+        assert!(!entry.is_external);
+    }
+
+    #[test]
     fn search_finds_tagged_entries() {
         let repo = Repository::in_memory().expect("repository opens");
-        repo.migrate().expect("migration succeeds");
 
         let keep_id = repo
             .upsert_clipboard(
@@ -518,7 +597,6 @@ mod tests {
     #[test]
     fn clear_unpinned_keeps_pinned_entries() {
         let repo = Repository::in_memory().expect("repository opens");
-        repo.migrate().expect("migration succeeds");
 
         let pinned_id = repo
             .upsert_clipboard(
@@ -557,9 +635,47 @@ mod tests {
     }
 
     #[test]
+    fn delete_entry_clears_tags_and_queue_rows() {
+        let repo = Repository::in_memory().expect("repository opens");
+
+        let keep_id = repo
+            .upsert_clipboard(
+                ClipboardContentType::Text,
+                "keep".to_string(),
+                None,
+                None,
+                false,
+                false,
+            )
+            .expect("insert succeeds");
+        let delete_id = repo
+            .upsert_clipboard(
+                ClipboardContentType::Text,
+                "delete".to_string(),
+                None,
+                None,
+                false,
+                false,
+            )
+            .expect("insert succeeds");
+        repo.set_entry_tags(delete_id, &["cleanup".to_string()])
+            .expect("tag succeeds");
+        repo.set_queue(&[keep_id, delete_id])
+            .expect("queue succeeds");
+
+        repo.delete_entry(delete_id).expect("delete succeeds");
+
+        assert!(repo.get_entry(delete_id).expect("load succeeds").is_none());
+        assert_eq!(repo.queue_ids().expect("queue loads"), vec![keep_id]);
+        assert!(repo
+            .list_entries(Some("cleanup"), 20)
+            .expect("search succeeds")
+            .is_empty());
+    }
+
+    #[test]
     fn queue_persists_order_and_pops_front() {
         let repo = Repository::in_memory().expect("repository opens");
-        repo.migrate().expect("migration succeeds");
 
         let first_id = repo
             .upsert_clipboard(
