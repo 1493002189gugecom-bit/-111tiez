@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { ClipboardView } from "./features/clipboard/ClipboardView";
+import { SettingsPanel } from "./features/settings/SettingsPanel";
 import { api } from "./shared/api";
 import type { ClipboardEntry } from "./shared/types";
 
@@ -117,6 +118,18 @@ function App() {
         }
         queueIds={queueIds}
         onQueueChange={(ids) => void updateQueue(ids)}
+        settingsSlot={
+          <SettingsPanel
+            onAddSample={() =>
+              void updateAfter(() =>
+                api
+                  .addManualText(`Sample clipboard note ${new Date().toLocaleTimeString()}`)
+                  .then(() => undefined)
+              )
+            }
+            onClearUnpinned={() => void updateAfter(() => api.clearUnpinned())}
+          />
+        }
       />
     </>
   );

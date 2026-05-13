@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { PasteQueuePanel } from "../pasteQueue/PasteQueuePanel";
 import { TagEditor } from "../tags/TagEditor";
+import type { ReactNode } from "react";
 import type { ClipboardEntry } from "../../shared/types";
 
 interface Props {
@@ -24,6 +25,7 @@ interface Props {
   onTagsChange: (entry: ClipboardEntry, tags: string[]) => void;
   queueIds: number[];
   onQueueChange: (ids: number[]) => void;
+  settingsSlot?: ReactNode;
 }
 
 function formatTimestamp(timestamp: number) {
@@ -46,6 +48,7 @@ export function ClipboardView({
   onTagsChange,
   queueIds,
   onQueueChange,
+  settingsSlot,
 }: Props) {
   const [selectedId, setSelectedId] = useState<number | null>(entries[0]?.id ?? null);
   const selected = useMemo(
@@ -188,6 +191,8 @@ export function ClipboardView({
               queueIds={queueIds}
               onQueueChange={onQueueChange}
             />
+
+            {settingsSlot}
 
             <pre className="content-preview">{selected.content}</pre>
           </>

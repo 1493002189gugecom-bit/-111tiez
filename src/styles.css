@@ -206,7 +206,7 @@ input:focus-visible {
 
 .detail-pane {
   display: grid;
-  grid-template-rows: auto auto auto auto minmax(0, 1fr);
+  grid-template-rows: auto auto auto auto auto minmax(0, 1fr);
   gap: 12px;
   padding: 12px;
   background: #f7f8fa;
@@ -478,6 +478,75 @@ button.danger:hover {
   color: #7d1c1c;
   font-size: 13px;
   box-shadow: 0 6px 18px rgb(31 35 40 / 12%);
+}
+
+.settings-panel {
+  display: grid;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid #d1d7df;
+  border-radius: 6px;
+  background: #ffffff;
+}
+
+.settings-heading {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #374151;
+}
+
+.settings-heading h2 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.hotkey-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid #dce1e8;
+  border-radius: 4px;
+  background: #dce1e8;
+}
+
+.hotkey-list div {
+  min-width: 0;
+  padding: 7px;
+  background: #ffffff;
+}
+
+.hotkey-list dt {
+  margin: 0 0 3px;
+  color: #687385;
+  font-size: 11px;
+}
+
+.hotkey-list dd {
+  margin: 0;
+  color: #1f2328;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.settings-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.settings-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  height: 30px;
+  gap: 6px;
+  padding: 0 8px;
+  font-size: 12px;
 }
 
 @media (max-width: 760px) {
