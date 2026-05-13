@@ -28,9 +28,11 @@ pub fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     })?;
 
     let watcher_running = Arc::new(AtomicBool::new(true));
+    let attachments_dir = data_dir.join("attachments");
     crate::clipboard::start_text_watcher(
         app.handle().clone(),
         repo.clone(),
+        attachments_dir,
         watcher_running.clone(),
     );
 

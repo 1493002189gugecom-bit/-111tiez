@@ -54,6 +54,23 @@ pub fn preview_for(content_type: &ClipboardContentType, content: &str) -> String
     }
 }
 
+pub fn looks_like_file_list(text: &str) -> bool {
+    let paths: Vec<&str> = text
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .collect();
+
+    !paths.is_empty()
+        && paths.iter().all(|path| {
+            let bytes = path.as_bytes();
+            bytes.len() > 3
+                && bytes[0].is_ascii_alphabetic()
+                && bytes[1] == b':'
+                && matches!(bytes[2], b'\\' | b'/')
+        })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -94,5 +111,13 @@ mod tests {
             preview_for(&ClipboardContentType::File, "a\nb\nc\nd"),
             "a\nb\nc"
         );
+    }
+
+    #[test]
+    fn detects_windows_file_path_lists() {
+        assert!(looks_like_file_list("C:\\Users\\me\\Desktop\\a.txt"));
+        assert!(looks_like_file_list("D:\\Work\\a.txt\nD:\\Work\\b.txt"));
+        assert!(!looks_like_file_list("normal clipboard text"));
+        assert!(!looks_like_file_list("https://example.com/file.txt"));
     }
 }
