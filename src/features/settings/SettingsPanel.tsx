@@ -15,7 +15,7 @@ export function SettingsPanel({ onAddSample, onClearUnpinned }: Props) {
       <dl className="hotkey-list">
         <div>
           <dt>Main</dt>
-          <dd>Alt+Space</dd>
+          <dd>Ctrl+Alt+Space</dd>
         </div>
         <div>
           <dt>Paste next</dt>

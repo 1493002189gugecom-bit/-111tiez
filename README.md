@@ -12,7 +12,7 @@ A Windows-only clipboard productivity MVP built with Tauri, React, Rust, and SQL
 - Tags
 - Sequential paste queue
 - Tray show and quit behavior
-- Global hotkeys: Alt+Space to show the app, Alt+V to paste the next queued entry
+- Global hotkeys: Ctrl+Alt+Space to show the app, Alt+V to paste the next queued entry
 
 ## Development
 

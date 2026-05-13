@@ -102,9 +102,9 @@ fn setup_hotkeys(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     };
 
     let state = app.state::<AppState>();
-    let _main_hotkey = get_or_default(&state.repo, MAIN_HOTKEY, "Alt+Space");
+    let _main_hotkey = get_or_default(&state.repo, MAIN_HOTKEY, "Ctrl+Alt+Space");
     let _paste_next_hotkey = get_or_default(&state.repo, PASTE_NEXT_HOTKEY, "Alt+V");
-    let main = Shortcut::new(Some(Modifiers::ALT), Code::Space);
+    let main = Shortcut::new(Some(Modifiers::ALT | Modifiers::CONTROL), Code::Space);
     let paste_next = Shortcut::new(Some(Modifiers::ALT), Code::KeyV);
     let handle = app.handle().clone();
 
