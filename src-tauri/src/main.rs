@@ -1,11 +1,29 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod app;
+mod commands;
 mod domain;
 mod repository;
 
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .setup(|app| {
+            app::setup(app)?;
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::get_clipboard_history,
+            commands::add_manual_text,
+            commands::delete_clipboard_entry,
+            commands::clear_unpinned_history,
+            commands::set_clipboard_pinned,
+            commands::set_clipboard_tags,
+            commands::get_paste_queue,
+            commands::set_paste_queue,
+            commands::save_setting,
+            commands::get_setting
+        ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

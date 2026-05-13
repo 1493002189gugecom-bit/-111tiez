@@ -1,0 +1,219 @@
+use crate::app::AppState;
+use crate::domain::{ClipboardContentType, ClipboardEntry};
+use tauri::State;
+
+#[tauri::command]
+pub fn get_clipboard_history(
+    state: State<AppState>,
+    query: Option<String>,
+) -> Result<Vec<ClipboardEntry>, String> {
+    get_clipboard_history_from_state(state.inner(), query)
+}
+
+#[tauri::command]
+pub fn add_manual_text(state: State<AppState>, content: String) -> Result<i64, String> {
+    add_manual_text_to_state(state.inner(), content)
+}
+
+#[tauri::command]
+pub fn delete_clipboard_entry(state: State<AppState>, id: i64) -> Result<(), String> {
+    delete_clipboard_entry_from_state(state.inner(), id)
+}
+
+#[tauri::command]
+pub fn clear_unpinned_history(state: State<AppState>) -> Result<(), String> {
+    clear_unpinned_history_from_state(state.inner())
+}
+
+#[tauri::command]
+pub fn set_clipboard_pinned(
+    state: State<AppState>,
+    id: i64,
+    pinned: bool,
+) -> Result<(), String> {
+    set_clipboard_pinned_in_state(state.inner(), id, pinned)
+}
+
+#[tauri::command]
+pub fn set_clipboard_tags(
+    state: State<AppState>,
+    id: i64,
+    tags: Vec<String>,
+) -> Result<(), String> {
+    set_clipboard_tags_in_state(state.inner(), id, tags)
+}
+
+#[tauri::command]
+pub fn get_paste_queue(state: State<AppState>) -> Result<Vec<i64>, String> {
+    get_paste_queue_from_state(state.inner())
+}
+
+#[tauri::command]
+pub fn set_paste_queue(state: State<AppState>, ids: Vec<i64>) -> Result<(), String> {
+    set_paste_queue_in_state(state.inner(), ids)
+}
+
+#[tauri::command]
+pub fn save_setting(state: State<AppState>, key: String, value: String) -> Result<(), String> {
+    save_setting_in_state(state.inner(), key, value)
+}
+
+#[tauri::command]
+pub fn get_setting(state: State<AppState>, key: String) -> Result<Option<String>, String> {
+    get_setting_from_state(state.inner(), key)
+}
+
+fn get_clipboard_history_from_state(
+    state: &AppState,
+    query: Option<String>,
+) -> Result<Vec<ClipboardEntry>, String> {
+    state.repo.list_entries(query.as_deref(), 200)
+}
+
+fn add_manual_text_to_state(state: &AppState, content: String) -> Result<i64, String> {
+    state.repo.upsert_clipboard(
+        ClipboardContentType::Text,
+        content,
+        Some("Manual".to_string()),
+        None,
+        false,
+        true,
+    )
+}
+
+fn delete_clipboard_entry_from_state(state: &AppState, id: i64) -> Result<(), String> {
+    state.repo.delete_entry(id)
+}
+
+fn clear_unpinned_history_from_state(state: &AppState) -> Result<(), String> {
+    state.repo.clear_unpinned()
+}
+
+fn set_clipboard_pinned_in_state(
+    state: &AppState,
+    id: i64,
+    pinned: bool,
+) -> Result<(), String> {
+    state.repo.set_pinned(id, pinned)
+}
+
+fn set_clipboard_tags_in_state(
+    state: &AppState,
+    id: i64,
+    tags: Vec<String>,
+) -> Result<(), String> {
+    state.repo.set_entry_tags(id, &tags)
+}
+
+fn get_paste_queue_from_state(state: &AppState) -> Result<Vec<i64>, String> {
+    state.repo.queue_ids()
+}
+
+fn set_paste_queue_in_state(state: &AppState, ids: Vec<i64>) -> Result<(), String> {
+    state.repo.set_queue(&ids)
+}
+
+fn save_setting_in_state(state: &AppState, key: String, value: String) -> Result<(), String> {
+    state.repo.set_setting(&key, &value)
+}
+
+fn get_setting_from_state(state: &AppState, key: String) -> Result<Option<String>, String> {
+    state.repo.get_setting(&key)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::domain::now_ms;
+    use crate::repository::Repository;
+
+    fn test_state() -> AppState {
+        AppState {
+            repo: Repository::in_memory().expect("repository opens"),
+            data_dir: std::env::temp_dir().join(format!(
+                "clipboard_mvp_commands_{}_{}",
+                std::process::id(),
+                now_ms()
+            )),
+        }
+    }
+
+    #[test]
+    fn manual_text_is_added_as_deduplicated_manual_clipboard_entry() {
+        let state = test_state();
+
+        let first_id =
+            add_manual_text_to_state(&state, "hello from command".to_string()).expect("adds text");
+        let second_id =
+            add_manual_text_to_state(&state, "hello from command".to_string()).expect("dedupes");
+
+        assert_eq!(first_id, second_id);
+        let entries = get_clipboard_history_from_state(&state, None).expect("history loads");
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].content, "hello from command");
+        assert_eq!(entries[0].source_app.as_deref(), Some("Manual"));
+        assert_eq!(entries[0].source_app_path, None);
+        assert!(!entries[0].is_external);
+        assert_eq!(entries[0].use_count, 2);
+    }
+
+    #[test]
+    fn commands_update_tags_pins_queue_and_settings() {
+        let state = test_state();
+        let first_id = add_manual_text_to_state(&state, "first".to_string()).expect("adds first");
+        let second_id =
+            add_manual_text_to_state(&state, "second".to_string()).expect("adds second");
+
+        set_clipboard_tags_in_state(
+            &state,
+            first_id,
+            vec![" work ".to_string(), "work".to_string(), "".to_string()],
+        )
+        .expect("tags save");
+        set_clipboard_pinned_in_state(&state, first_id, true).expect("pin saves");
+        set_paste_queue_in_state(&state, vec![second_id, first_id]).expect("queue saves");
+        save_setting_in_state(&state, "theme".to_string(), "dark".to_string())
+            .expect("setting saves");
+
+        let filtered =
+            get_clipboard_history_from_state(&state, Some("work".to_string())).expect("searches");
+        assert_eq!(filtered.len(), 1);
+        assert_eq!(filtered[0].id, first_id);
+        assert_eq!(filtered[0].tags, vec!["work".to_string()]);
+        assert!(filtered[0].is_pinned);
+        assert_eq!(
+            get_paste_queue_from_state(&state).expect("queue loads"),
+            vec![second_id, first_id]
+        );
+        assert_eq!(
+            get_setting_from_state(&state, "theme".to_string()).expect("setting loads"),
+            Some("dark".to_string())
+        );
+    }
+
+    #[test]
+    fn delete_and_clear_delegate_to_repository() {
+        let state = test_state();
+        let pinned_id =
+            add_manual_text_to_state(&state, "pinned".to_string()).expect("adds pinned");
+        let deleted_id =
+            add_manual_text_to_state(&state, "deleted".to_string()).expect("adds deleted");
+        let cleared_id =
+            add_manual_text_to_state(&state, "cleared".to_string()).expect("adds cleared");
+
+        set_clipboard_pinned_in_state(&state, pinned_id, true).expect("pin saves");
+        set_paste_queue_in_state(&state, vec![pinned_id, deleted_id, cleared_id])
+            .expect("queue saves");
+
+        delete_clipboard_entry_from_state(&state, deleted_id).expect("delete succeeds");
+        clear_unpinned_history_from_state(&state).expect("clear succeeds");
+
+        let entries = get_clipboard_history_from_state(&state, None).expect("history loads");
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].id, pinned_id);
+        assert_eq!(
+            get_paste_queue_from_state(&state).expect("queue loads"),
+            vec![pinned_id]
+        );
+    }
+}
