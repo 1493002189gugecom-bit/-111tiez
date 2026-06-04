@@ -34,6 +34,9 @@ export const api = {
   readImageDataUrl(path: string) {
     return invoke<string>("read_image_data_url", { path });
   },
+  readFileImageDataUrl(content: string) {
+    return invoke<string>("read_file_image_data_url", { content });
+  },
   getAiSettings() {
     return invoke<AiSettings>("get_ai_settings");
   },

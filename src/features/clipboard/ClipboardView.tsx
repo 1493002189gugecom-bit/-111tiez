@@ -79,15 +79,19 @@ export function ClipboardView({
   useEffect(() => {
     let disposed = false;
 
-    if (selected?.content_type !== "image") {
+    if (selected?.content_type !== "image" && selected?.content_type !== "file") {
       setImagePreviewSrc(null);
       return () => {
         disposed = true;
       };
     }
 
-    api
-      .readImageDataUrl(selected.content)
+    const previewRequest =
+      selected.content_type === "image"
+        ? api.readImageDataUrl(selected.content)
+        : api.readFileImageDataUrl(selected.content);
+
+    previewRequest
       .then((src) => {
         if (!disposed) {
           setImagePreviewSrc(src);
@@ -168,7 +172,7 @@ export function ClipboardView({
         {selected ? (
           <>
             <div className="detail-header">
-              <div>
+              <div className="detail-title">
                 <p className="section-kicker">{selected.content_type}</p>
                 <h2>{selected.preview || selected.content || "(empty)"}</h2>
               </div>
@@ -243,6 +247,13 @@ export function ClipboardView({
 
             {settingsSlot}
 
+            {selected.content_type === "rich_text" ? (
+              <section className="format-panel" aria-label="Clipboard format">
+                <h3>Rich text formatting captured</h3>
+                <p>Copying this entry back preserves the rich text payload when the target app accepts formatted clipboard content.</p>
+              </section>
+            ) : null}
+
             {selected.content_type !== "image" && summaries[selected.id] ? (
               <section className="summary-panel" aria-label="AI summary">
                 <h3>AI Summary</h3>
@@ -252,7 +263,10 @@ export function ClipboardView({
 
             {imagePreviewSrc ? (
               <figure className="image-preview">
-                <img src={imagePreviewSrc} alt="Clipboard capture" />
+                <img
+                  src={imagePreviewSrc}
+                  alt={selected.content_type === "file" ? "Copied file preview" : "Clipboard capture"}
+                />
                 <figcaption>{selected.content}</figcaption>
               </figure>
             ) : (

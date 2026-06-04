@@ -9,6 +9,7 @@ node_modules/
 # Frontend build output
 dist/
 build/
+release/
 
 # Tauri / Rust build output
 src-tauri/target/
@@ -31,6 +32,7 @@ pnpm-debug.log*
 Thumbs.db
 .vscode/
 .idea/
+%windir%/
 
 # App runtime data
 data/

@@ -1,5 +1,5 @@
-use crate::clipboard::write_text;
-use crate::domain::ClipboardContentType;
+use crate::clipboard::{write_html, write_text};
+use crate::domain::{plain_text_from_rich_text, ClipboardContentType};
 use crate::repository::Repository;
 
 pub fn paste_next(repo: &Repository) -> Result<(), String> {
@@ -13,6 +13,14 @@ pub fn paste_next(repo: &Repository) -> Result<(), String> {
     match entry.content_type {
         ClipboardContentType::Text | ClipboardContentType::File | ClipboardContentType::Image => {
             write_text(&entry.content)?;
+        }
+        ClipboardContentType::RichText => {
+            let alt_text = plain_text_from_rich_text(&entry.content);
+            if entry.content.trim_start().starts_with("{\\rtf") {
+                crate::windows_clipboard::write_rtf(&entry.content, &alt_text)?;
+            } else {
+                write_html(&entry.content, &alt_text)?;
+            }
         }
     }
 

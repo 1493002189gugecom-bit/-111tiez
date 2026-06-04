@@ -421,6 +421,7 @@ pub fn content_type_from_db(value: &str) -> ClipboardContentType {
     match value {
         "image" => ClipboardContentType::Image,
         "file" => ClipboardContentType::File,
+        "rich_text" => ClipboardContentType::RichText,
         _ => ClipboardContentType::Text,
     }
 }

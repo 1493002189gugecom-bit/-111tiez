@@ -1,9 +1,17 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ComponentProps } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { api } from "../../shared/api";
 import type { ClipboardEntry } from "../../shared/types";
 import { ClipboardView } from "./ClipboardView";
+
+vi.mock("../../shared/api", () => ({
+  api: {
+    readImageDataUrl: vi.fn(),
+    readFileImageDataUrl: vi.fn(),
+  },
+}));
 
 const entries: ClipboardEntry[] = [
   {
@@ -60,6 +68,11 @@ function renderView(overrides: Partial<ComponentProps<typeof ClipboardView>> = {
 }
 
 describe("ClipboardView", () => {
+  beforeEach(() => {
+    vi.mocked(api.readImageDataUrl).mockReset();
+    vi.mocked(api.readFileImageDataUrl).mockReset();
+  });
+
   it("renders history and selects an entry", async () => {
     const user = userEvent.setup();
     renderView();
@@ -140,5 +153,39 @@ describe("ClipboardView", () => {
     await user.click(screen.getByRole("button", { name: "AI Summary" }));
 
     expect(onSummarize).toHaveBeenCalledWith(entries[0]);
+  });
+
+  it("previews an image file entry when the copied file path points to an image", async () => {
+    vi.mocked(api.readFileImageDataUrl).mockResolvedValue("data:image/png;base64,abc");
+    const imageFileEntry: ClipboardEntry = {
+      ...entries[0],
+      id: 3,
+      content_type: "file",
+      content: "C:\\Users\\me\\Pictures\\photo.png",
+      preview: "C:\\Users\\me\\Pictures\\photo.png",
+    };
+
+    renderView({ entries: [imageFileEntry] });
+
+    expect(await screen.findByRole("img", { name: "Copied file preview" })).toHaveAttribute(
+      "src",
+      "data:image/png;base64,abc",
+    );
+    expect(api.readFileImageDataUrl).toHaveBeenCalledWith(imageFileEntry.content);
+  });
+
+  it("labels rich text entries distinctly from plain text", () => {
+    const richTextEntry: ClipboardEntry = {
+      ...entries[0],
+      id: 4,
+      content_type: "rich_text",
+      content: "<p><strong>Styled</strong> copy</p>",
+      preview: "Styled copy",
+    };
+
+    renderView({ entries: [richTextEntry] });
+
+    expect(screen.getAllByText("rich_text").length).toBeGreaterThan(0);
+    expect(screen.getByText("Rich text formatting captured")).toBeInTheDocument();
   });
 });

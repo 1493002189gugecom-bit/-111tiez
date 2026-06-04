@@ -206,9 +206,10 @@ select:focus-visible {
 }
 
 .detail-pane {
-  display: grid;
-  grid-template-rows: auto auto auto auto auto minmax(0, 1fr);
+  display: flex;
+  flex-direction: column;
   gap: 12px;
+  overflow: auto;
   padding: 12px;
   background: #f7f8fa;
 }
@@ -218,8 +219,14 @@ select:focus-visible {
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 12px;
   align-items: start;
+  min-width: 0;
   padding-bottom: 10px;
   border-bottom: 1px solid #dce1e8;
+}
+
+.detail-title {
+  min-width: 0;
+  overflow: hidden;
 }
 
 .section-kicker {
@@ -239,6 +246,7 @@ select:focus-visible {
   font-size: 18px;
   font-weight: 600;
   line-height: 1.35;
+  overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
@@ -248,7 +256,8 @@ select:focus-visible {
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 6px;
-  max-width: 390px;
+  min-width: 0;
+  max-width: min(100%, 540px);
 }
 
 .detail-actions button,
@@ -450,6 +459,7 @@ button.danger:hover {
 }
 
 .content-preview {
+  flex: 1 1 180px;
   min-height: 0;
   margin: 0;
   overflow: auto;
@@ -467,6 +477,7 @@ button.danger:hover {
 
 .image-preview {
   display: grid;
+  flex: 1 1 180px;
   min-height: 0;
   gap: 8px;
   margin: 0;
@@ -492,11 +503,13 @@ button.danger:hover {
   white-space: nowrap;
 }
 
-.summary-panel {
+.summary-panel,
+.format-panel {
   display: grid;
+  flex: 0 0 auto;
   gap: 6px;
   min-height: 0;
-  max-height: 150px;
+  max-height: clamp(96px, 22vh, 150px);
   overflow: auto;
   padding: 9px;
   border: 1px solid #cbd8e8;
@@ -504,14 +517,16 @@ button.danger:hover {
   background: #f7fbff;
 }
 
-.summary-panel h3 {
+.summary-panel h3,
+.format-panel h3 {
   margin: 0;
   color: #334155;
   font-size: 12px;
   font-weight: 700;
 }
 
-.summary-panel p {
+.summary-panel p,
+.format-panel p {
   margin: 0;
   color: #1f2937;
   font-size: 12px;

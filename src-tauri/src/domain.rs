@@ -7,6 +7,7 @@ pub enum ClipboardContentType {
     Text,
     Image,
     File,
+    RichText,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -35,6 +36,7 @@ pub fn content_type_key(content_type: &ClipboardContentType) -> &'static str {
         ClipboardContentType::Text => "text",
         ClipboardContentType::Image => "image",
         ClipboardContentType::File => "file",
+        ClipboardContentType::RichText => "rich_text",
     }
 }
 
@@ -51,7 +53,139 @@ pub fn preview_for(content_type: &ClipboardContentType, content: &str) -> String
         ClipboardContentType::Text => content.chars().take(160).collect(),
         ClipboardContentType::File => content.lines().take(3).collect::<Vec<_>>().join("\n"),
         ClipboardContentType::Image => "Image".to_string(),
+        ClipboardContentType::RichText => plain_text_from_rich_text(content)
+            .chars()
+            .take(160)
+            .collect(),
     }
+}
+
+pub fn plain_text_from_rich_text(content: &str) -> String {
+    if content.trim_start().starts_with("{\\rtf") {
+        plain_text_from_rtf(content)
+    } else {
+        plain_text_from_html(content)
+    }
+}
+
+pub fn plain_text_from_html(html: &str) -> String {
+    let mut text = String::new();
+    let mut in_tag = false;
+    let mut entity = String::new();
+    let mut in_entity = false;
+
+    for ch in html.chars() {
+        if in_tag {
+            if ch == '>' {
+                in_tag = false;
+            }
+            continue;
+        }
+
+        if in_entity {
+            if ch == ';' {
+                text.push_str(match entity.as_str() {
+                    "nbsp" => " ",
+                    "amp" => "&",
+                    "lt" => "<",
+                    "gt" => ">",
+                    "quot" => "\"",
+                    "apos" => "'",
+                    _ => "",
+                });
+                entity.clear();
+                in_entity = false;
+            } else if entity.len() < 12 {
+                entity.push(ch);
+            } else {
+                entity.clear();
+                in_entity = false;
+            }
+            continue;
+        }
+
+        match ch {
+            '<' => in_tag = true,
+            '&' => in_entity = true,
+            _ => text.push(ch),
+        }
+    }
+
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+pub fn plain_text_from_rtf(rtf: &str) -> String {
+    let mut text = String::new();
+    let mut chars = rtf.chars().peekable();
+    let mut depth = 0usize;
+    let mut skip_depth: Option<usize> = None;
+
+    while let Some(ch) = chars.next() {
+        match ch {
+            '{' => {
+                depth += 1;
+            }
+            '}' => {
+                if skip_depth == Some(depth) {
+                    skip_depth = None;
+                }
+                depth = depth.saturating_sub(1);
+            }
+            '\\' => {
+                if matches!(chars.peek(), Some('\\' | '{' | '}')) {
+                    if let Some(literal) = chars.next() {
+                        if skip_depth.is_none() {
+                            text.push(literal);
+                        }
+                    }
+                    continue;
+                }
+
+                if matches!(chars.peek(), Some('\'')) {
+                    chars.next();
+                    let hi = chars.next().and_then(|value| value.to_digit(16));
+                    let lo = chars.next().and_then(|value| value.to_digit(16));
+                    if let (Some(hi), Some(lo)) = (hi, lo) {
+                        if skip_depth.is_some() {
+                            continue;
+                        }
+                        text.push(((hi * 16 + lo) as u8) as char);
+                    }
+                    continue;
+                }
+
+                let mut control = String::new();
+                while let Some(next) = chars.peek().copied() {
+                    if next.is_ascii_alphabetic() {
+                        control.push(next);
+                        chars.next();
+                    } else {
+                        break;
+                    }
+                }
+
+                while matches!(chars.peek(), Some('-' | '0'..='9')) {
+                    chars.next();
+                }
+                if matches!(chars.peek(), Some(' ')) {
+                    chars.next();
+                }
+
+                match control.as_str() {
+                    "par" | "line" | "tab" if skip_depth.is_none() => text.push(' '),
+                    "fonttbl" | "colortbl" | "stylesheet" | "info" | "pict" => {
+                        skip_depth = Some(depth);
+                    }
+                    _ => {}
+                }
+            }
+            '\n' | '\r' if skip_depth.is_none() => text.push(' '),
+            _ if skip_depth.is_none() => text.push(ch),
+            _ => {}
+        }
+    }
+
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 pub fn looks_like_file_list(text: &str) -> bool {
@@ -72,6 +206,17 @@ pub fn looks_like_file_list(text: &str) -> bool {
         })
 }
 
+pub fn is_image_file_path(path: &str) -> bool {
+    let path = path.trim().trim_matches('"');
+    let Some(extension) = std::path::Path::new(path).extension() else {
+        return false;
+    };
+    matches!(
+        extension.to_string_lossy().to_ascii_lowercase().as_str(),
+        "png" | "jpg" | "jpeg"
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -88,6 +233,10 @@ mod tests {
         assert_eq!(content_type_key(&ClipboardContentType::Text), "text");
         assert_eq!(content_type_key(&ClipboardContentType::Image), "image");
         assert_eq!(content_type_key(&ClipboardContentType::File), "file");
+        assert_eq!(
+            content_type_key(&ClipboardContentType::RichText),
+            "rich_text"
+        );
     }
 
     #[test]
@@ -112,6 +261,35 @@ mod tests {
             preview_for(&ClipboardContentType::File, "a\nb\nc\nd"),
             "a\nb\nc"
         );
+    }
+
+    #[test]
+    fn rich_text_preview_strips_html_markup() {
+        assert_eq!(
+            preview_for(
+                &ClipboardContentType::RichText,
+                "<p><strong>Hello</strong>&nbsp;world</p>"
+            ),
+            "Hello world"
+        );
+    }
+
+    #[test]
+    fn rich_text_preview_strips_rtf_markup() {
+        assert_eq!(
+            preview_for(
+                &ClipboardContentType::RichText,
+                r"{\rtf1\ansi{\fonttbl{\f0 Arial;}}\b Hello\b0 \par world}"
+            ),
+            "Hello world"
+        );
+    }
+
+    #[test]
+    fn detects_image_file_paths_case_insensitively() {
+        assert!(is_image_file_path("C:\\Users\\me\\Desktop\\photo.PNG"));
+        assert!(is_image_file_path("D:\\Work\\scan.jpeg"));
+        assert!(!is_image_file_path("D:\\Work\\notes.txt"));
     }
 
     #[test]

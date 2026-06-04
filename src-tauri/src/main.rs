@@ -9,6 +9,7 @@ mod paste_queue;
 mod repository;
 mod settings;
 mod windows;
+mod windows_clipboard;
 mod windows_hotkeys;
 
 fn main() {
@@ -38,6 +39,7 @@ fn main() {
             commands::get_setting,
             commands::copy_entry_to_clipboard,
             commands::read_image_data_url,
+            commands::read_file_image_data_url,
             commands::get_ai_settings,
             commands::connect_ai_settings,
             commands::summarize_clipboard_entry

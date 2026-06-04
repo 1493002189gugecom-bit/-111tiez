@@ -17,6 +17,13 @@ pub fn write_text(content: &str) -> Result<(), String> {
         .map_err(|err| err.to_string())
 }
 
+pub fn write_html(html: &str, alt_text: &str) -> Result<(), String> {
+    let mut clipboard = Clipboard::new().map_err(|err| err.to_string())?;
+    clipboard
+        .set_html(html.to_string(), Some(alt_text.to_string()))
+        .map_err(|err| err.to_string())
+}
+
 fn save_clipboard_image(
     image: arboard::ImageData<'_>,
     attachments_dir: &Path,
@@ -41,30 +48,90 @@ pub fn start_text_watcher(
 ) {
     thread::spawn(move || {
         let mut last_text = String::new();
+        let mut last_file_list = String::new();
+        let mut last_rich_text = String::new();
         let mut last_image_marker = String::new();
 
         while running.load(Ordering::Relaxed) {
             if let Ok(mut clipboard) = Clipboard::new() {
-                if let Ok(text) = clipboard.get_text() {
-                    if !text.trim().is_empty() && text != last_text {
-                        last_text = text.clone();
-                        let content_type = if looks_like_file_list(&text) {
-                            ClipboardContentType::File
-                        } else {
-                            ClipboardContentType::Text
-                        };
-                        if repo
-                            .upsert_clipboard(
-                                content_type,
-                                text,
-                                Some("Clipboard".to_string()),
-                                None,
-                                false,
-                                true,
-                            )
-                            .is_ok()
-                        {
-                            let _ = app.emit("clipboard-changed", ());
+                let mut captured_structured_clip = false;
+
+                if let Ok(paths) = clipboard.get().file_list() {
+                    let content = paths
+                        .iter()
+                        .map(|path| path.to_string_lossy().to_string())
+                        .collect::<Vec<_>>()
+                        .join("\n");
+                    if !content.trim().is_empty() {
+                        captured_structured_clip = true;
+                        if content != last_file_list {
+                            last_file_list = content.clone();
+                            if repo
+                                .upsert_clipboard(
+                                    ClipboardContentType::File,
+                                    content,
+                                    Some("Clipboard".to_string()),
+                                    None,
+                                    false,
+                                    true,
+                                )
+                                .is_ok()
+                            {
+                                let _ = app.emit("clipboard-changed", ());
+                            }
+                        }
+                    }
+                }
+
+                if !captured_structured_clip {
+                    let rich_text = clipboard
+                        .get()
+                        .html()
+                        .ok()
+                        .or_else(crate::windows_clipboard::read_rich_text);
+                    if let Some(rich_text) = rich_text.filter(|value| !value.trim().is_empty()) {
+                        captured_structured_clip = true;
+                        if rich_text != last_rich_text {
+                            last_rich_text = rich_text.clone();
+                            if repo
+                                .upsert_clipboard(
+                                    ClipboardContentType::RichText,
+                                    rich_text,
+                                    Some("Clipboard".to_string()),
+                                    None,
+                                    false,
+                                    true,
+                                )
+                                .is_ok()
+                            {
+                                let _ = app.emit("clipboard-changed", ());
+                            }
+                        }
+                    }
+                }
+
+                if !captured_structured_clip {
+                    if let Ok(text) = clipboard.get_text() {
+                        if !text.trim().is_empty() && text != last_text {
+                            last_text = text.clone();
+                            let content_type = if looks_like_file_list(&text) {
+                                ClipboardContentType::File
+                            } else {
+                                ClipboardContentType::Text
+                            };
+                            if repo
+                                .upsert_clipboard(
+                                    content_type,
+                                    text,
+                                    Some("Clipboard".to_string()),
+                                    None,
+                                    false,
+                                    true,
+                                )
+                                .is_ok()
+                            {
+                                let _ = app.emit("clipboard-changed", ());
+                            }
                         }
                     }
                 }

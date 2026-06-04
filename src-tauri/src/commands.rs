@@ -1,6 +1,8 @@
 use crate::ai::{AiSettings, AiSettingsInput};
 use crate::app::AppState;
-use crate::domain::{ClipboardContentType, ClipboardEntry};
+use crate::domain::{
+    is_image_file_path, plain_text_from_rich_text, ClipboardContentType, ClipboardEntry,
+};
 use base64::Engine;
 use tauri::State;
 
@@ -69,6 +71,14 @@ pub fn copy_entry_to_clipboard(state: State<AppState>, id: i64) -> Result<(), St
 #[tauri::command]
 pub fn read_image_data_url(state: State<AppState>, path: String) -> Result<String, String> {
     read_image_data_url_from_state(state.inner(), path)
+}
+
+#[tauri::command]
+pub fn read_file_image_data_url(
+    _state: State<AppState>,
+    content: String,
+) -> Result<String, String> {
+    read_file_image_data_url_from_content(content)
 }
 
 #[tauri::command]
@@ -153,6 +163,14 @@ fn copy_entry_to_clipboard_from_state(state: &AppState, id: i64) -> Result<(), S
         ClipboardContentType::Text | ClipboardContentType::File | ClipboardContentType::Image => {
             crate::clipboard::write_text(&entry.content)
         }
+        ClipboardContentType::RichText => {
+            let alt_text = plain_text_from_rich_text(&entry.content);
+            if entry.content.trim_start().starts_with("{\\rtf") {
+                crate::windows_clipboard::write_rtf(&entry.content, &alt_text)
+            } else {
+                crate::clipboard::write_html(&entry.content, &alt_text)
+            }
+        }
     }
 }
 
@@ -171,6 +189,56 @@ fn read_image_data_url_from_state(state: &AppState, path: String) -> Result<Stri
     let bytes = std::fs::read(&canonical_path).map_err(|err| err.to_string())?;
     let encoded = base64::engine::general_purpose::STANDARD.encode(bytes);
     Ok(format!("data:image/png;base64,{encoded}"))
+}
+
+fn read_file_image_data_url_from_content(content: String) -> Result<String, String> {
+    let path = first_previewable_image_path(&content)
+        .ok_or_else(|| "no previewable image file found".to_string())?;
+    let bytes = std::fs::read(&path).map_err(|err| err.to_string())?;
+    image::ImageReader::new(std::io::Cursor::new(&bytes))
+        .with_guessed_format()
+        .map_err(|err| err.to_string())?
+        .decode()
+        .map_err(|err| err.to_string())?;
+
+    let mime = match path
+        .extension()
+        .map(|extension| extension.to_string_lossy().to_ascii_lowercase())
+        .as_deref()
+    {
+        Some("jpg") | Some("jpeg") => "image/jpeg",
+        _ => "image/png",
+    };
+    let encoded = base64::engine::general_purpose::STANDARD.encode(bytes);
+    Ok(format!("data:{mime};base64,{encoded}"))
+}
+
+fn first_previewable_image_path(content: &str) -> Option<std::path::PathBuf> {
+    for raw_path in content
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+    {
+        let path = std::path::PathBuf::from(raw_path.trim_matches('"'));
+        if path.is_file() && is_image_file_path(raw_path) {
+            return Some(path);
+        }
+
+        if path.is_dir() {
+            let Ok(entries) = std::fs::read_dir(path) else {
+                continue;
+            };
+            for entry in entries.flatten() {
+                let candidate = entry.path();
+                let candidate_text = candidate.to_string_lossy();
+                if candidate.is_file() && is_image_file_path(&candidate_text) {
+                    return Some(candidate);
+                }
+            }
+        }
+    }
+
+    None
 }
 
 #[cfg(test)]
@@ -298,5 +366,22 @@ mod tests {
 
         std::fs::remove_file(&path).expect("outside image cleanup succeeds");
         assert_eq!(err, "image path is outside attachments directory");
+    }
+
+    #[test]
+    fn file_image_data_url_reads_previewable_external_image_path() {
+        let path = std::env::temp_dir().join(format!(
+            "clipboard-mvp-image-{}-{}.png",
+            std::process::id(),
+            now_ms()
+        ));
+        let image = image::RgbaImage::from_pixel(1, 1, image::Rgba([255, 0, 0, 255]));
+        image.save(&path).expect("image fixture is written");
+
+        let url = read_file_image_data_url_from_content(path.to_string_lossy().to_string())
+            .expect("image file is converted");
+
+        std::fs::remove_file(&path).expect("image fixture cleanup succeeds");
+        assert!(url.starts_with("data:image/png;base64,"));
     }
 }

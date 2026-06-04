@@ -17,6 +17,7 @@ vi.mock("./shared/api", () => ({
     clearUnpinned: vi.fn(),
     copyEntry: vi.fn(),
     readImageDataUrl: vi.fn(),
+    readFileImageDataUrl: vi.fn(),
     getAiSettings: vi.fn(),
     connectAiSettings: vi.fn(),
     summarizeEntry: vi.fn(),

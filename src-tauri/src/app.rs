@@ -51,7 +51,7 @@ pub fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
 
 pub fn show_main_window(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
-        let _ = window.set_title("Clipboard MVP");
+        let _ = window.set_title("Tiez Clipboard");
         let _ = window.unminimize();
         let _ = window.show();
         let _ = window.set_always_on_top(true);

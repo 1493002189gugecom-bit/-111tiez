@@ -1,4 +1,4 @@
-export type ClipboardContentType = "text" | "image" | "file";
+export type ClipboardContentType = "text" | "image" | "file" | "rich_text";
 
 export interface ClipboardEntry {
   id: number;
